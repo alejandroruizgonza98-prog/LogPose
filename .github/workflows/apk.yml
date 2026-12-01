@@ -52,6 +52,20 @@ jobs:
             npx capacitor-assets generate --android --iconBackgroundColor "#2a1a0b" --splashBackgroundColor "#2a1a0b" || echo "Se usan los iconos por defecto"
           fi
 
+      - name: Clave de firma fija
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          # Siempre la misma clave: así cada APK nuevo se instala encima del anterior.
+          # Sin el secreto, Gradle crea una clave nueva y Android no deja actualizar.
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            mkdir -p ~/.android
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Clave de firma fija cargada"
+          else
+            echo "::warning::Falta el secreto ANDROID_KEYSTORE_B64: este APK no se podrá instalar encima de otro"
+          fi
+
       - name: Compilar APK
         run: |
           cd build/android
