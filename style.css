@@ -225,3 +225,17 @@ details summary { cursor: pointer; }
 .tag.good { background: #1e7a45; } .tag.bad { background: var(--red); } .tag.even { background: #6b5a3c; }
 .who-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
 .who-row .av { width: 26px; height: 26px; font-size: 14px; box-shadow: none; }
+
+/* ranking */
+.rk-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 8px; text-transform: capitalize; }
+.rk-nav .chip { color: var(--red); border-color: var(--red); }
+table.rk { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.rk th { font-family: var(--head); font-weight: 400; color: var(--red2); font-size: 13px; padding: 4px 2px; text-align: center; }
+table.rk th:nth-child(2) { text-align: left; }
+table.rk td { padding: 7px 2px; border-top: 1px solid var(--line); text-align: center; }
+table.rk td:nth-child(2) { text-align: left; white-space: nowrap; }
+table.rk td small { display: block; font-size: 10px; color: var(--ink2); }
+table.rk tr { cursor: pointer; }
+table.rk .av { width: 28px; height: 28px; font-size: 15px; vertical-align: middle; box-shadow: none; }
+.rec.bad { color: var(--red); } .rec.good { color: #1e7a45; }
+.btn.sunday { background: var(--sea); color: #fff7e6; }
