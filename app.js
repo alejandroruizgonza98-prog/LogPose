@@ -3,7 +3,7 @@
   'use strict';
   var CFG = window.LP_CONFIG || {};
   var LEADERS = window.LP_LEADERS || [];
-  var TABLES = ['players', 'events', 'matches', 'misplays', 'misplay_votes'];
+  var TABLES = ['players', 'events', 'matches', 'misplays', 'misplay_votes', 'awards'];
   var COLORS = [
     { id: 'red', name: 'Rojo', hex: '#c0392b' }, { id: 'green', name: 'Verde', hex: '#27894f' },
     { id: 'blue', name: 'Azul', hex: '#2463a8' }, { id: 'purple', name: 'Morado', hex: '#7b3fa6' },
@@ -106,6 +106,7 @@
       list('matches').forEach(function (m) { if (m.player_id === id || m.event_id === id) delete S.matches[m.id]; });
       list('misplays').forEach(function (m) { if (m.player_id === id) delete S.misplays[m.id]; });
     }
+    if (table === 'players' || table === 'events') list('awards').forEach(function (a) { if (a.player_id === id || a.event_id === id) delete S.awards[a.id]; });
     if (table === 'misplays' || table === 'players') list('misplay_votes').forEach(function (v) { if (v.misplay_id === id || v.voter_id === id) delete S.misplay_votes[v.id]; });
     save();
     if (synced()) { L.pending.push({ kind: 'del', table: table, id: id }); save(); flush(); }
@@ -121,7 +122,7 @@
       pulling = false;
       if (L.pending.length) return; // no pisar cambios locales sin subir
       TABLES.forEach(function (t, i) { var o = {}; (res[i] || []).forEach(function (r) { o[r.id] = r; }); S[t] = o; });
-      ensureDefaultEvent(); save(); setSync('☁️ Sincronizado ' + new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }));
+      ensureDefaultEvent(); if (!L.autoDone) { L.autoDone = 1; autoSunday(); } save(); setSync('☁️ Sincronizado ' + new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }));
       if (!document.querySelector('.sheet')) render();
     }).catch(function (e) { pulling = false; console.warn('pull', e); setSync('⚠️ No se pudo sincronizar'); if (!quiet) toast('No se pudo sincronizar: ' + e.message); });
   }
@@ -154,6 +155,8 @@
     if (!mine.length) return 0;
     var r = record(mine), top = -1;
     mine.forEach(function (m) { top = Math.max(top, STAGES.indexOf(m.stage)); });
+    var evs = {}; mine.forEach(function (m) { evs[m.event_id] = 1; });
+    list('awards').forEach(function (a) { if (a.player_id === pid && evs[a.event_id]) top = Math.max(top, a.kind === 'win' ? STAGES.length - 1 : 0); });
     return 5e6 + r.W * 30e6 + r.D * 10e6 + (top >= 0 ? (top + 1) * 50e6 : 0) + streak(mine) * 5e6;
   }
   function title(b) {
@@ -215,6 +218,8 @@
     { i: '🌟', n: 'Rey de los piratas', d: '100 victorias', t: function (ms) { return wins(ms).length >= 100; } },
     { i: '⚡', n: 'Racha Gomu Gomu', d: 'Gana 3 partidas seguidas', t: function (ms) { return streak(ms) >= 3; } },
     { i: '🔥', n: 'Imparable', d: 'Gana 6 partidas seguidas', t: function (ms) { return streak(ms) >= 6; } },
+    { i: '🏆', n: 'Top cut', d: 'Entra en el top de un torneo', t: function (ms, pid) { return ms.some(function (m) { return !!m.stage; }) || list('awards').some(function (a) { return a.player_id === pid && (a.kind === 'top' || a.kind === 'win'); }); } },
+    { i: '🏅', n: 'Campeón', d: 'Gana un torneo', t: function (ms, pid) { return list('awards').some(function (a) { return a.player_id === pid && a.kind === 'win'; }); } },
     { i: '💯', n: 'Invicto', d: 'Gana todas tus rondas de un torneo (mín. 3)', t: function (ms) { return perEvent(ms).some(function (e) { return e.length >= 3 && e.every(function (m) { return m.result === 'W'; }); }); } },
     { i: '🎭', n: 'Mil caras', d: 'Juega con 3 líderes distintos', t: function (ms) { return leadersOf(ms) >= 3; } },
     { i: '🃏', n: 'Coleccionista', d: 'Juega con 6 líderes distintos', t: function (ms) { return leadersOf(ms) >= 6; } },
@@ -533,7 +538,7 @@
       players().map(function (p) { return '<button class="line" data-a="editPlayer" data-v="' + p.id + '">' + av(p) + '<span class="grow"><b>' + esc(p.name) + '</b>' + (p.id === L.me ? ' <small class="tag">tú</small>' : '') + '<br><small>' + (p.leader_name ? dots(p.leader_colors) + ' ' + esc(p.leader_name) + ' <span class="muted">' + esc(p.leader_code) + '</span>' : '<span class="muted">sin líder</span>') + '</small></span>✏️</button>'; }).join('') +
       '<button class="btn block" data-a="editPlayer">+ Añadir pirata</button>' +
       (players().length ? '<button class="btn ghost block" data-a="whoAmI">Cambiar quién soy' + (me() ? ' (' + esc(me().name) + ')' : '') + '</button>' : '') + '</div>';
-    h += '<div class="sec"><h2>Eventos</h2></div><div class="card">' + events().map(function (e) { return '<button class="line" data-a="editEvent" data-v="' + e.id + '">🏯<span class="grow"><b>' + esc(e.name) + '</b>' + (ev && e.id === ev.id ? ' <small class="tag">activo</small>' : '') + '<br><small class="muted">' + fmtDate(e.date) + (e.city ? ' · ' + esc(e.city) : '') + '</small></span>✏️</button>'; }).join('') +
+    h += '<div class="sec"><h2>Eventos</h2></div><div class="card"><button class="line" data-a="toggleAuto"><span class="big-emo">🏯</span><span class="grow"><b>Abrir en el torneo del domingo</b><br><small class="muted">Al abrir la app se elige solo el torneo del próximo domingo a las 17:00 (lo crea si no existe)</small></span><span class="switch' + (L.autoSunday === false ? '' : ' on') + '"></span></button></div><div class="card">' + events().map(function (e) { return '<button class="line" data-a="editEvent" data-v="' + e.id + '">🏯<span class="grow"><b>' + esc(e.name) + '</b>' + (ev && e.id === ev.id ? ' <small class="tag">activo</small>' : '') + '<br><small class="muted">' + fmtDate(e.date) + (e.city ? ' · ' + esc(e.city) : '') + '</small></span>✏️</button>'; }).join('') +
       '<button class="btn block" data-a="editEvent">+ Nuevo evento</button></div>';
     h += '<p class="small muted center">Log Pose · ' + LEADERS.length + ' líderes (hasta OP18)</p>';
     return h;
@@ -611,9 +616,30 @@
   A.rkMode = function (v) { rkPeriod().mode = v; save(); render(); };
   A.rkMove = function (v) { var k = rkPeriod(); if (k.mode === 'year') k.y += +v; else { k.mo += +v; if (k.mo < 0) { k.mo = 11; k.y--; } if (k.mo > 11) { k.mo = 0; k.y++; } } save(); render(); };
   // crea (o abre) el torneo del domingo: hoy si es domingo, si no el último domingo
+  function sundayDate() {
+    var d = new Date(Date.now() - 6 * 3600e3 - 17 * 3600e3); // el torneo «de hoy» dura hasta las 23:00
+    d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12);
+    d.setDate(d.getDate() + (7 - d.getDay()) % 7);
+    return d;
+  }
+  function sundayEvent(create) {
+    var d = sundayDate(), iso = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    var ex = events().filter(function (e) { return e.date === iso && /^Torneo Lotus/.test(e.name); })[0];
+    if (ex || !create) return ex || null;
+    var id = 'ev-lotus-' + iso + '-' + (L.hash ? L.hash.slice(0, 6) : 'local');
+    put('events', { id: id, name: 'Torneo Lotus ' + d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3), date: iso, city: 'War Lotus', rounds: 0, mins: 35 });
+    return S.events[id];
+  }
+  // con la opción activada, al abrir la app se elige solo el torneo del próximo domingo
+  function autoSunday() {
+    if (L.autoSunday === false || !players().length) return;
+    var e = sundayEvent(true);
+    if (e && L.ev !== e.id) { L.ev = e.id; L.scope = 'event'; save(); }
+  }
+  A.toggleAuto = function () { L.autoSunday = L.autoSunday === false; save(); if (L.autoSunday !== false) autoSunday(); render(); };
   A.newSunday = function () {
-    var d = new Date(); d.setHours(12); d.setDate(d.getDate() - d.getDay());
-    var iso = d.toISOString().slice(0, 10);
+    var d = sundayDate();
+    var iso = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
     var ex = events().filter(function (e) { return e.date === iso && /^Torneo Lotus/.test(e.name); })[0];
     if (ex) { L.ev = ex.id; save(); render(); toast('Torneo del ' + fmtDate(iso) + ' activo'); return; }
     var id = 'ev-lotus-' + iso + '-' + (L.hash ? L.hash.slice(0, 6) : 'local');
@@ -813,6 +839,25 @@
     if (!ev.length) return '';
     return '<div class="sec"><h2>Torneos y líderes</h2></div><div class="card">' + ev.map(function (x) { return '<div class="line"><span class="grow"><b>' + esc(x.e.name) + '</b><br><small>' + (x.m.my_leader_name ? dots(x.m.my_colors) + ' ' + esc(x.m.my_leader_name) : '<span class="muted">sin líder</span>') + ' · <span class="muted">' + fmtDate(x.e.date) + '</span></small></span><span class="rec">' + recStr(x.r) + '</span></div>'; }).join('') + '</div>';
   }
+  function awardsHtml(pid) {
+    var aw = list('awards').filter(function (a) { return a.player_id === pid; }).sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
+    if (!aw.length) return '';
+    return '<div class="sec"><h2>🏆 Hitos</h2></div><div class="card">' + aw.map(function (a) { var e = S.events[a.event_id]; return '<button class="line" data-a="award" data-v="' + pid + '" data-id="' + a.id + '"><span class="big-emo">' + (a.kind === 'win' ? '🏅' : '🏆') + '</span><span class="grow"><b>' + esc(a.text || (a.kind === 'win' ? 'Campeón' : 'Top cut')) + '</b><br><small class="muted">' + (e ? esc(e.name) + ' · ' + fmtDate(e.date) : '') + '</small></span>✏️</button>'; }).join('') + '</div>';
+  }
+  // marcar (o editar) un top / victoria de torneo
+  A.award = function (pid, el) {
+    var aid = el && el.getAttribute && el.getAttribute('data-id'), a = aid ? S.awards[aid] : null, p = S.players[pid];
+    var kind = a ? a.kind : 'top', evId = a ? a.event_id : (curEvent() || {}).id;
+    var w = sheet(head((a ? 'Editar hito de ' : 'Hito de ') + esc(p.name)) +
+      '<label>Torneo</label><select class="inp" id="awe">' + events().map(function (e) { return '<option value="' + e.id + '"' + (e.id === evId ? ' selected' : '') + '>' + esc(e.name) + ' · ' + fmtDate(e.date) + '</option>'; }).join('') + '</select>' +
+      '<label>Qué consiguió</label><div class="seg big" id="awk"><button type="button" data-v="top">🏆 Entró en el top</button><button type="button" data-v="win">🏅 Ganó el torneo</button></div>' +
+      '<label>Detalle (opcional)</label><input class="inp" id="awt" maxlength="80" value="' + esc(a ? a.text : '') + '" placeholder="p. ej. Top 8 con 8-2">' +
+      '<div class="actions">' + (a ? '<button class="btn danger" data-del>Borrar</button>' : '') + '<button class="btn primary grow" data-ok>Guardar</button></div>');
+    function paint() { each(w, '#awk button', function (b) { b.classList.toggle('on', b.getAttribute('data-v') === kind); }); }
+    each(w, '#awk button', function (b) { b.onclick = function () { kind = b.getAttribute('data-v'); paint(); }; }); paint();
+    $('[data-ok]', w).onclick = function () { put('awards', { id: a ? a.id : uid('aw'), player_id: pid, event_id: $('#awe', w).value || null, kind: kind, text: $('#awt', w).value.trim().slice(0, 80), created_at: a ? a.created_at : new Date().toISOString() }); w.close(); toast(kind === 'win' ? '🏅 ¡Campeón!' : '🏆 ¡Top!'); };
+    var d = $('[data-del]', w); if (d) d.onclick = function () { if (window.confirm('¿Borrar este hito?')) { del('awards', a.id); w.close(); } };
+  };
   A.playerSheet = function (id) {
     var p = S.players[id]; if (!p) return;
     var ms = list('matches').filter(function (m) { return m.player_id === id; }), r = record(ms);
@@ -821,9 +866,10 @@
     var w = sheet(head(esc(p.name)) +
       '<div class="card center">' + av(p, true) + '<div class="small">' + leaderLabel(p.leader_code, p.leader_name, p.leader_colors) + '</div>' + (p.deck ? '<div class="small muted">' + esc(p.deck) + '</div>' : '') +
       '<div class="stats"><div class="stat"><b>' + recStr(r) + '</b><small>histórico</small></div><div class="stat"><b>' + r.wr + '%</b><small>victorias</small></div><div class="stat"><b>' + streak(ms) + '</b><small>mejor racha</small></div><div class="stat"><b>' + mpts.toFixed(1) + '</b><small>pts minguito</small></div></div></div>' +
-      rivalsHtml(ms) + leadersByEvent(ms) +
-      '<div class="sec"><h2>Logros · ' + BADGES.filter(function (b) { return b.t(ms, id); }).length + '/' + BADGES.length + '</h2></div><div class="badges">' + got + '</div><button class="btn block" data-edit>Editar pirata</button>');
+      awardsHtml(id) + rivalsHtml(ms) + leadersByEvent(ms) +
+      '<div class="sec"><h2>Logros · ' + BADGES.filter(function (b) { return b.t(ms, id); }).length + '/' + BADGES.length + '</h2></div><div class="badges">' + got + '</div><button class="btn block" data-award>🏆 Marcar top o victoria de torneo</button><button class="btn block" data-edit>Editar pirata</button>');
     $('[data-edit]', w).onclick = function () { w.remove(); A.editPlayer(id); };
+    $('[data-award]', w).onclick = function () { w.remove(); A.award(id); };
   };
   A.crew = function () {
     var w = sheet(head('Tripulación online') +
@@ -920,7 +966,8 @@
     history.replaceState(null, '', location.pathname);
     sha256(code).then(function (h) { L.crew = code; L.hash = h; save(); toast('⚓ Te has unido a la tripulación'); pull(); });
   }
-  if (!synced()) ensureDefaultEvent();
+  L.autoDone = 0;
+  if (!synced()) { ensureDefaultEvent(); autoSunday(); L.autoDone = 1; }
   render();
   pull(true);
   setInterval(function () { if (!document.hidden) pull(true); }, 20000);

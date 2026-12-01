@@ -96,3 +96,18 @@ end $$;
 
 -- v2: foto de cada pirata (para proyectos creados con la versión anterior)
 alter table public.players add column if not exists photo text not null default '' check (char_length(photo) <= 60000);
+
+-- v3: rival registrado, partidas emparejadas e hitos (top / campeón)
+alter table public.matches add column if not exists opp_player_id text references public.players(id) on delete set null;
+alter table public.matches add column if not exists pair_id text not null default '';
+create table if not exists public.awards (
+  id text primary key, crew text not null,
+  player_id text not null references public.players(id) on delete cascade,
+  event_id text references public.events(id) on delete cascade,
+  kind text not null default 'top' check (kind in ('top','win','custom')),
+  text text not null default '' check (char_length(text) <= 80),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+alter table public.awards enable row level security;
+drop policy if exists crew_rw on public.awards;
+create policy crew_rw on public.awards for all to anon, authenticated using (crew = (select public.crew_hash())) with check (crew = (select public.crew_hash()));
