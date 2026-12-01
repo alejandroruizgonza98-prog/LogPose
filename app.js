@@ -239,6 +239,14 @@
     { i: '🥇', n: 'Rey del mes', d: 'Termina un mes con más victorias que nadie', t: function (ms, pid) { return monthKings().indexOf(pid) >= 0; } },
   ];
 
+  // emblemas negativos: se ganan perdiendo
+  function lostTo(ms, name) { return ms.filter(function (m) { return m.result === 'L' && norm(oname(okey(m))) === name; }).length; }
+  var SHAME = [
+    { i: '🥀', n: 'Víctima de Hiro', d: 'Has perdido contra Hiro', t: function (ms) { return lostTo(ms, 'hiro') > 0; }, c: function (ms) { return lostTo(ms, 'hiro'); } },
+    { i: '🏜️', n: 'Secado por Sequera', d: 'Has perdido contra Sequera', t: function (ms) { return lostTo(ms, 'sequera') > 0; }, c: function (ms) { return lostTo(ms, 'sequera'); } },
+  ];
+  function shameOf(ms) { return SHAME.filter(function (b) { return b.t(ms); }); }
+
   // ganadores de cada mes ya terminado (más victorias; empate → mejor %)
   function monthKings() {
     var cur = new Date().toISOString().slice(0, 7), byM = {};
@@ -370,7 +378,7 @@
     var h = '<div class="sec"><h2>Tablón de recompensas</h2>' + scopeSwitch() + '</div><div class="posters">';
     h += rows.map(function (x, i) {
       var pm = ms.filter(function (m) { return m.player_id === x.p.id; });
-      var got = BADGES.filter(function (b) { return b.t(pm, x.p.id); }).map(function (b) { return b.i; }).join(' ');
+      var got = BADGES.filter(function (b) { return b.t(pm, x.p.id); }).concat(shameOf(pm)).map(function (b) { return b.i; }).join(' ');
       return '<button class="wanted' + (i === 0 && x.b ? ' first' : '') + '" data-a="playerSheet" data-v="' + x.p.id + '"><div class="w-title">SE BUSCA</div><div class="w-photo' + (x.p.photo ? ' photo' : '') + '" style="--pc:' + esc(pbg(x.p)) + '">' + face(x.p) + '</div>' +
         '<div class="w-sub">VIVO O MUERTO</div><div class="w-name">' + esc(x.p.name) + '</div><div class="w-bounty">' + berries(x.b) + '</div><div class="w-meta">' + title(x.b) + ' · ' + recStr(x.r) + '</div>' + (got ? '<div class="w-badges">' + got + '</div>' : '') + '</button>';
     }).join('');
@@ -839,6 +847,11 @@
     if (!ev.length) return '';
     return '<div class="sec"><h2>Torneos y líderes</h2></div><div class="card">' + ev.map(function (x) { return '<div class="line"><span class="grow"><b>' + esc(x.e.name) + '</b><br><small>' + (x.m.my_leader_name ? dots(x.m.my_colors) + ' ' + esc(x.m.my_leader_name) : '<span class="muted">sin líder</span>') + ' · <span class="muted">' + fmtDate(x.e.date) + '</span></small></span><span class="rec">' + recStr(x.r) + '</span></div>'; }).join('') + '</div>';
   }
+  function shameHtml(ms) {
+    var got = shameOf(ms);
+    if (!got.length) return '';
+    return '<div class="sec"><h2>💀 Emblemas de la vergüenza</h2></div><div class="badges">' + got.map(function (b) { var n = b.c(ms); return '<div class="badge on shame"><span>' + b.i + '</span><b>' + b.n + (n > 1 ? ' ×' + n : '') + '</b><small>' + b.d + (n > 1 ? ' ' + n + ' veces' : '') + '</small></div>'; }).join('') + '</div>';
+  }
   function awardsHtml(pid) {
     var aw = list('awards').filter(function (a) { return a.player_id === pid; }).sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
     if (!aw.length) return '';
@@ -866,7 +879,7 @@
     var w = sheet(head(esc(p.name)) +
       '<div class="card center">' + av(p, true) + '<div class="small">' + leaderLabel(p.leader_code, p.leader_name, p.leader_colors) + '</div>' + (p.deck ? '<div class="small muted">' + esc(p.deck) + '</div>' : '') +
       '<div class="stats"><div class="stat"><b>' + recStr(r) + '</b><small>histórico</small></div><div class="stat"><b>' + r.wr + '%</b><small>victorias</small></div><div class="stat"><b>' + streak(ms) + '</b><small>mejor racha</small></div><div class="stat"><b>' + mpts.toFixed(1) + '</b><small>pts minguito</small></div></div></div>' +
-      awardsHtml(id) + rivalsHtml(ms) + leadersByEvent(ms) +
+      awardsHtml(id) + shameHtml(ms) + rivalsHtml(ms) + leadersByEvent(ms) +
       '<div class="sec"><h2>Logros · ' + BADGES.filter(function (b) { return b.t(ms, id); }).length + '/' + BADGES.length + '</h2></div><div class="badges">' + got + '</div><button class="btn block" data-award>🏆 Marcar top o victoria de torneo</button><button class="btn block" data-edit>Editar pirata</button>');
     $('[data-edit]', w).onclick = function () { w.remove(); A.editPlayer(id); };
     $('[data-award]', w).onclick = function () { w.remove(); A.award(id); };
