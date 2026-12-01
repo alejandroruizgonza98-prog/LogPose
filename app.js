@@ -182,8 +182,26 @@
   function perEvent(ms) { var o = {}; ms.forEach(function (m) { (o[m.event_id] = o[m.event_id] || []).push(m); }); return Object.keys(o).map(function (k) { return o[k]; }); }
   // fecha de una partida = fecha de su evento
   function mdate(m) { var e = S.events[m.event_id]; return e ? e.date : (m.created_at || '').slice(0, 10); }
-  function okey(m) { return m.opp_player_id || (m.opp_name ? 'n:' + m.opp_name.trim().toLowerCase() : ''); }
-  function oname(k) { if (!k) return '?'; if (k.indexOf('n:') === 0) return k.slice(2); var p = S.players[k]; return p ? p.name : '?'; }
+  // nombre normalizado: sin tildes, sin mayúsculas y sin espacios de más ("Jóse  " = "jose")
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function okey(m) {
+    if (m.opp_player_id) return m.opp_player_id;
+    var n = norm(m.opp_name); if (!n) return '';
+    // si el nombre escrito coincide con un jugador registrado, cuenta como él
+    var p = players().filter(function (x) { return norm(x.name) === n; })[0];
+    return p ? p.id : 'n:' + n;
+  }
+  // cómo se muestra un rival no registrado: la forma más escrita, con mayúscula inicial
+  function oname(k) {
+    if (!k) return '?';
+    if (k.indexOf('n:') !== 0) { var p = S.players[k]; return p ? p.name : '?'; }
+    var c = {};
+    list('matches').forEach(function (m) { if (!m.opp_player_id && m.opp_name && 'n:' + norm(m.opp_name) === k) { var s = m.opp_name.trim().replace(/\s+/g, ' '); c[s] = (c[s] || 0) + 1; } });
+    var best = Object.keys(c).sort(function (a, b) { return c[b] - c[a] || (/[\u00C0-\u017F]/.test(b) - /[\u00C0-\u017F]/.test(a)); })[0] || k.slice(2);
+    return best.charAt(0).toUpperCase() + best.slice(1);
+  }
+  // rivales no registrados ya usados, para sugerirlos al escribir
+  function knownOpps() { var o = {}; list('matches').forEach(function (m) { var k = okey(m); if (k.indexOf('n:') === 0) o[k] = 1; }); return Object.keys(o).map(oname).sort(); }
   function wins(ms) { return ms.filter(function (m) { return m.result === 'W'; }); }
   function leadersOf(ms) { var o = {}; ms.forEach(function (m) { var k = m.my_leader_code || m.my_leader_name; if (k) o[k] = 1; }); return Object.keys(o).length; }
   function vsCount(ms) { var o = {}; wins(ms).forEach(function (m) { var k = okey(m); if (k) o[k] = (o[k] || 0) + 1; }); return o; }
@@ -689,7 +707,7 @@
       '<label>Resultado</label><div class="seg big" id="rres"><button type="button" data-v="W" class="win">Victoria</button><button type="button" data-v="L" class="loss">Derrota</button><button type="button" data-v="D" class="draw">Empate</button></div>' +
       '<label>Turno</label><div class="seg" id="rf"><button type="button" data-v="1">Fui 1.º</button><button type="button" data-v="0">Fui 2.º</button><button type="button" data-v="">No sé</button></div>' +
       '<label>Rival</label><div class="who" id="rop">' + players().map(function (p) { return '<button type="button" class="pill' + (p.id === st.opp ? ' on' : '') + '" data-v="' + p.id + '">' + av(p) + esc(p.name) + '</button>'; }).join('') + '<button type="button" class="pill' + (!st.opp ? ' on' : '') + '" data-v="">Otro</button></div>' +
-      '<input class="inp" id="rn" maxlength="30" value="' + esc(m && !m.opp_player_id ? m.opp_name : '') + '" placeholder="Nombre del rival (si no es de la lista)"' + (st.opp ? ' style="display:none"' : '') + '>' +
+      '<input class="inp" id="rn" maxlength="30" value="' + esc(m && !m.opp_player_id ? m.opp_name : '') + '" placeholder="Nombre del rival (si no es de la lista)" list="opp-names" autocomplete="off"' + (st.opp ? ' style="display:none"' : '') + '><datalist id="opp-names">' + knownOpps().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
       '<label>Líder rival</label>' + leaderField('ro') +
       '<label>Mi líder</label>' + leaderField('rm') +
       '<label>Notas</label><textarea class="inp" id="rt" maxlength="400" placeholder="Qué pasó, cartas clave…">' + esc(m ? m.notes : '') + '</textarea>' +
@@ -800,7 +818,7 @@
     var ms = list('matches').filter(function (m) { return m.player_id === id; }), r = record(ms);
     var got = BADGES.map(function (b) { return '<div class="badge' + (b.t(ms, id) ? ' on' : '') + '"><span>' + b.i + '</span><b>' + b.n + '</b><small>' + b.d + '</small></div>'; }).join('');
     var mpts = list('misplays').filter(function (m) { return m.player_id === id; }).reduce(function (s, m) { return s + mingAvg(m.id).avg; }, 0);
-    var w = sheet(head(esc(p.emoji + ' ' + p.name)) +
+    var w = sheet(head(esc(p.name)) +
       '<div class="card center">' + av(p, true) + '<div class="small">' + leaderLabel(p.leader_code, p.leader_name, p.leader_colors) + '</div>' + (p.deck ? '<div class="small muted">' + esc(p.deck) + '</div>' : '') +
       '<div class="stats"><div class="stat"><b>' + recStr(r) + '</b><small>histórico</small></div><div class="stat"><b>' + r.wr + '%</b><small>victorias</small></div><div class="stat"><b>' + streak(ms) + '</b><small>mejor racha</small></div><div class="stat"><b>' + mpts.toFixed(1) + '</b><small>pts minguito</small></div></div></div>' +
       rivalsHtml(ms) + leadersByEvent(ms) +
