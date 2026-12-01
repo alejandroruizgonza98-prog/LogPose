@@ -59,9 +59,10 @@ jobs:
           # Siempre la misma clave: así cada APK nuevo se instala encima del anterior.
           # Sin el secreto, Gradle crea una clave nueva y Android no deja actualizar.
           if [ -n "$ANDROID_KEYSTORE_B64" ]; then
-            mkdir -p ~/.android
-            echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-            echo "Clave de firma fija cargada"
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > build/android/app/lotus.keystore
+            # firma explícita para el build debug (Gradle ignora ~/.android en el runner)
+            sed -i 's/^\(\s*\)buildTypes {/\1signingConfigs {\n\1    debug {\n\1        storeFile file("lotus.keystore")\n\1        storePassword "android"\n\1        keyAlias "androiddebugkey"\n\1        keyPassword "android"\n\1    }\n\1}\n\1buildTypes {/' build/android/app/build.gradle
+            grep -q 'lotus.keystore' build/android/app/build.gradle && echo "Clave de firma fija cargada" || { echo "::error::No se pudo configurar la firma"; exit 1; }
           else
             echo "::warning::Falta el secreto ANDROID_KEYSTORE_B64: este APK no se podrá instalar encima de otro"
           fi
