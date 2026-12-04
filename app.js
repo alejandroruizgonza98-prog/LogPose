@@ -277,10 +277,49 @@
     pm.forEach(function (m) { var k = okey(m); if (!k) return; var x = o[k] = o[k] || { k: k, W: 0, L: 0, D: 0, n: 0 }; x[m.result]++; x.n++; });
     return Object.keys(o).map(function (k) { return o[k]; }).sort(function (a, b) { return b.L - a.L || (a.W - a.L) - (b.W - b.L); });
   }
+  function isStore(e) { return !!e && (e.kind === 'store' || e.city === 'War Lotus' || /^Torneo Lotus/.test(e.name)); }
+  function winnerOf(evId) { return list('awards').filter(function (a) { return a.event_id === evId && a.kind === 'win'; })[0] || null; }
+  function wkey(a) { return a.player_id && S.players[a.player_id] ? a.player_id : 'n:' + norm(a.winner_name); }
+  function wname(a) { return a.player_id && S.players[a.player_id] ? S.players[a.player_id].name : (a.winner_name || '?'); }
+  function inPeriod(date) { var k = rkPeriod(), pre = k.mode === 'month' ? k.y + '-' + ('0' + (k.mo + 1)).slice(-2) : k.mode === 'year' ? String(k.y) : ''; return !pre || (date || '').indexOf(pre) === 0; }
+  // Palmarés: torneos ganados (los de la tienda aparte del resto)
+  function trophyPage() {
+    var evs = events().filter(function (e) { return inPeriod(e.date); });
+    var store = evs.filter(isStore), other = evs.filter(function (e) { return !isStore(e); });
+    function table(list2, title, empty) {
+      var c = {};
+      list2.forEach(function (e) { var a = winnerOf(e.id); if (!a) return; var k = wkey(a); var x = c[k] = c[k] || { k: k, a: a, n: 0, last: '' }; x.n++; if (e.date > x.last) x.last = e.date; });
+      var rows = Object.keys(c).map(function (k) { return c[k]; }).sort(function (a, b) { return b.n - a.n || b.last.localeCompare(a.last); });
+      if (!rows.length) return '<div class="sec"><h2>' + title + '</h2></div><p class="muted center small">' + empty + '</p>';
+      return '<div class="sec"><h2>' + title + '</h2></div><div class="card"><table class="rk"><thead><tr><th>#</th><th>Jugador</th><th>🏆</th><th>Último</th></tr></thead><tbody>' + rows.map(function (x, i) {
+        var p = S.players[x.k];
+        return '<tr' + (p ? ' data-a="playerSheet" data-v="' + p.id + '"' : '') + '><td class="pos">' + (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1) + '</td><td>' + (p ? av(p) : '<span class="av">❔</span>') + ' <b>' + esc(wname(x.a)) + '</b>' + (p ? '' : ' <small>(invitado)</small>') + '</td><td><b>' + x.n + '</b></td><td><small>' + fmtDate(x.last) + '</small></td></tr>';
+      }).join('') + '</tbody></table></div>';
+    }
+    var h = table(store, '🏯 Palmarés War Lotus', 'Sin ganadores apuntados en ' + rkLabel() + '.');
+    h += '<button class="btn block" data-a="pastTournament">+ Añadir torneo pasado con su ganador</button>';
+    // historial de torneos de la tienda
+    if (store.length) h += '<div class="sec"><h2>Historial de la tienda</h2></div><div class="card">' + store.map(function (e) {
+      var a = winnerOf(e.id), p = a && S.players[a.player_id];
+      return '<button class="line" data-a="winner" data-v="' + e.id + '"><span class="big-emo">' + (a ? '🏆' : '⏳') + '</span><span class="grow"><b>' + esc(e.name) + '</b> <small class="muted">' + fmtDate(e.date) + '</small><br><small>' +
+        (a ? (p ? av(p) + ' ' : '') + '<b>' + esc(wname(a)) + '</b>' + (a.leader_name ? ' · ' + dots(a.leader_colors) + ' ' + esc(a.leader_name) : '') : '<span class="muted">Sin ganador · toca para ponerlo</span>') + '</small></span>✏️</button>';
+    }).join('') + '</div>';
+    if (other.length) h += table(other, '🌍 Otros torneos (regionales, side events…)', '') +
+      '<div class="card">' + other.map(function (e) { var a = winnerOf(e.id); return '<button class="line" data-a="winner" data-v="' + e.id + '"><span class="big-emo">' + (a ? '🏆' : '🏟️') + '</span><span class="grow"><b>' + esc(e.name) + '</b> <small class="muted">' + fmtDate(e.date) + '</small><br><small>' + (a ? '<b>' + esc(wname(a)) + '</b>' : '<span class="muted">Sin ganador del grupo</span>') + '</small></span>✏️</button>'; }).join('') + '</div>';
+    return h;
+  }
   function rankPage() {
+    var k = rkPeriod();
+    var h0 = '<div class="seg big rk-view"><button class="' + (L.rkView !== 't' ? 'on' : '') + '" data-a="rkView" data-v="m">⚔️ Partidas</button><button class="' + (L.rkView === 't' ? 'on' : '') + '" data-a="rkView" data-v="t">🏆 Torneos ganados</button></div>';
+    var nav = '<div class="sec"><h2>' + (L.rkView === 't' ? 'Torneos ganados' : 'Ranking') + '</h2><div class="seg sm">' + ['month', 'year', 'all'].map(function (x) { return '<button class="' + (k.mode === x ? 'on' : '') + '" data-a="rkMode" data-v="' + x + '">' + { month: 'Mes', year: 'Año', all: 'Siempre' }[x] + '</button>'; }).join('') + '</div></div>' +
+      (k.mode !== 'all' ? '<div class="rk-nav"><button class="chip" data-a="rkMove" data-v="-1">◀</button><b>' + rkLabel() + '</b><button class="chip" data-a="rkMove" data-v="1">▶</button></div>' : '');
+    if (L.rkView === 't') return h0 + nav + trophyPage();
+    return h0 + nav + matchRank();
+  }
+  function matchRank() {
     var k = rkPeriod(), ms = rkMatches(), rows = rankRows(ms);
-    var h = '<div class="sec"><h2>Ranking</h2><div class="seg sm">' + ['month', 'year', 'all'].map(function (x) { return '<button class="' + (k.mode === x ? 'on' : '') + '" data-a="rkMode" data-v="' + x + '">' + { month: 'Mes', year: 'Año', all: 'Siempre' }[x] + '</button>'; }).join('') + '</div></div>';
-    if (k.mode !== 'all') h += '<div class="rk-nav"><button class="chip" data-a="rkMove" data-v="-1">◀</button><b>' + rkLabel() + '</b><button class="chip" data-a="rkMove" data-v="1">▶</button></div>';
+    var h = '';
+    if (false) h = '<div class="sec"><h2>Ranking</h2><div class="seg sm">' + ['month', 'year', 'all'].map(function (x) { return '<button class="' + (k.mode === x ? 'on' : '') + '" data-a="rkMode" data-v="' + x + '">' + { month: 'Mes', year: 'Año', all: 'Siempre' }[x] + '</button>'; }).join('') + '</div></div>';
     if (!rows.length) return h + '<p class="muted center">No hay partidas en ' + rkLabel() + '.</p>' + '<button class="btn primary block" data-a="newSunday">+ Torneo del domingo</button>';
     h += '<div class="card"><table class="rk"><thead><tr><th>#</th><th>Jugador</th><th>V</th><th>D</th><th>%</th><th>Torn.</th></tr></thead><tbody>' +
       rows.map(function (x, i) { return '<tr data-a="playerSheet" data-v="' + x.p.id + '"><td class="pos">' + (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1) + '</td><td>' + av(x.p) + ' <b>' + esc(x.p.name) + '</b></td><td><b>' + x.r.W + '</b></td><td>' + x.r.L + (x.r.D ? '<small>+' + x.r.D + 'E</small>' : '') + '</td><td>' + x.r.wr + '%</td><td>' + x.ev + '</td></tr>'; }).join('') +
@@ -621,6 +660,43 @@
   var A = {};
   A.muLeader = function (v) { L.muLeader = v; save(); render(); };
   A.refLeader = function (v) { L.refLeader = v; save(); render(); };
+  A.rkView = function (v) { L.rkView = v; save(); render(); };
+  // ganador de un torneo: jugador del grupo o invitado, con su líder
+  A.winner = function (evId) {
+    var e = S.events[evId]; if (!e) return;
+    var a = winnerOf(evId), pid = a ? (a.player_id || '') : '', ld = { code: a ? a.leader_code : '', name: a ? a.leader_name : '', colors: a ? (a.leader_colors || []).slice() : [] };
+    var w = sheet(head('🏆 Ganador') + '<p class="small" style="margin-top:0"><b>' + esc(e.name) + '</b> · ' + fmtDate(e.date) + '</p>' +
+      '<label>¿Quién ganó?</label><div class="who" id="wp">' + players().map(function (p) { return '<button type="button" class="pill' + (p.id === pid ? ' on' : '') + '" data-v="' + p.id + '">' + av(p) + esc(p.name) + '</button>'; }).join('') + '<button type="button" class="pill' + (a && !pid ? ' on' : '') + '" data-v="">Otro</button></div>' +
+      '<input class="inp" id="wn" maxlength="40" placeholder="Nombre (si no es del grupo)" value="' + esc(a && !pid ? a.winner_name : '') + '"' + (pid || !a ? ' style="display:none"' : '') + '>' +
+      '<label>Líder con el que ganó (opcional)</label>' + leaderField('wl') +
+      '<label class="check"><input type="checkbox" id="wst"' + (isStore(e) ? ' checked' : '') + '> Torneo de la tienda (War Lotus)</label>' +
+      '<div class="actions">' + (a ? '<button class="btn danger" data-del>Quitar ganador</button>' : '') + '<button class="btn primary grow" data-ok>Guardar</button></div>');
+    each(w, '#wp .pill', function (b) { b.onclick = function () { pid = b.getAttribute('data-v'); each(w, '#wp .pill', function (x) { x.classList.toggle('on', x === b); }); $('#wn', w).style.display = pid ? 'none' : ''; if (pid && !ld.name) { var p = S.players[pid]; ld.code = p.leader_code; ld.name = p.leader_name; ld.colors.length = 0; Array.prototype.push.apply(ld.colors, p.leader_colors || []); paintL(); } }; });
+    var paintL = bindLeader(w, 'wl', ld);
+    $('[data-ok]', w).onclick = function () {
+      var nm = $('#wn', w).value.trim();
+      if (!pid && !nm) { toast('Elige quién ganó o escribe su nombre'); return; }
+      var st = $('#wst', w).checked;
+      if (st !== isStore(e)) put('events', Object.assign({}, e, { kind: st ? 'store' : 'other', city: st ? (e.city || 'War Lotus') : (e.city === 'War Lotus' ? '' : e.city) }));
+      put('awards', { id: a ? a.id : 'aw-win-' + evId, player_id: pid || null, winner_name: pid ? '' : nm.slice(0, 40), event_id: evId, kind: 'win', text: '', leader_code: ld.code, leader_name: ld.name, leader_colors: ld.colors.slice(), created_at: a ? a.created_at : new Date().toISOString() });
+      w.close(); toast('🏆 ' + (pid ? S.players[pid].name : nm) + ' gana ' + e.name);
+    };
+    var d = $('[data-del]', w); if (d) d.onclick = function () { if (window.confirm('¿Quitar el ganador de este torneo?')) { del('awards', a.id); w.close(); } };
+  };
+  // torneo antiguo de la tienda (sin partidas) con su ganador, para el historial
+  A.pastTournament = function () {
+    var w = sheet(head('Torneo pasado') + '<p class="small muted" style="margin-top:0">Para el historial: solo la fecha y quién ganó.</p>' +
+      '<label>Fecha</label><input class="inp" type="date" id="pd" value="">' +
+      '<label>Nombre (opcional)</label><input class="inp" id="pn" maxlength="60" placeholder="Torneo Lotus …">' +
+      '<button class="btn primary block" data-ok>Siguiente: elegir ganador</button>');
+    $('[data-ok]', w).onclick = function () {
+      var d = $('#pd', w).value; if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Pon la fecha'); return; }
+      var dt = new Date(d + 'T12:00:00'), id = 'ev-lotus-' + d + '-' + (L.hash ? L.hash.slice(0, 6) : 'local');
+      var name = $('#pn', w).value.trim() || 'Torneo Lotus ' + dt.getDate() + ' ' + MESES[dt.getMonth()].slice(0, 3) + ' ' + String(dt.getFullYear()).slice(2);
+      if (!S.events[id]) put('events', { id: id, name: name.slice(0, 60), date: d, city: 'War Lotus', kind: 'store', rounds: 0, mins: 35 });
+      w.remove(); A.winner(id);
+    };
+  };
   A.rkMode = function (v) { rkPeriod().mode = v; save(); render(); };
   A.rkMove = function (v) { var k = rkPeriod(); if (k.mode === 'year') k.y += +v; else { k.mo += +v; if (k.mo < 0) { k.mo = 11; k.y--; } if (k.mo > 11) { k.mo = 0; k.y++; } } save(); render(); };
   // crea (o abre) el torneo del domingo: hoy si es domingo, si no el último domingo
@@ -635,7 +711,7 @@
     var ex = events().filter(function (e) { return e.date === iso && /^Torneo Lotus/.test(e.name); })[0];
     if (ex || !create) return ex || null;
     var id = 'ev-lotus-' + iso + '-' + (L.hash ? L.hash.slice(0, 6) : 'local');
-    put('events', { id: id, name: 'Torneo Lotus ' + d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3), date: iso, city: 'War Lotus', rounds: 0, mins: 35 });
+    put('events', { id: id, name: 'Torneo Lotus ' + d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3), date: iso, city: 'War Lotus', kind: 'store', rounds: 0, mins: 35 });
     return S.events[id];
   }
   // con la opción activada, al abrir la app se elige solo el torneo del próximo domingo
@@ -651,7 +727,7 @@
     var ex = events().filter(function (e) { return e.date === iso && /^Torneo Lotus/.test(e.name); })[0];
     if (ex) { L.ev = ex.id; save(); render(); toast('Torneo del ' + fmtDate(iso) + ' activo'); return; }
     var id = 'ev-lotus-' + iso + '-' + (L.hash ? L.hash.slice(0, 6) : 'local');
-    put('events', { id: id, name: 'Torneo Lotus ' + d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3), date: iso, city: 'War Lotus', rounds: 0, mins: 35 });
+    put('events', { id: id, name: 'Torneo Lotus ' + d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3), date: iso, city: 'War Lotus', kind: 'store', rounds: 0, mins: 35 });
     L.ev = id; L.scope = 'event'; save(); render(); toast('🏯 Torneo del ' + fmtDate(iso) + ' creado');
   };
   A.tab = function (v) { L.tab = v; save(); render(); window.scrollTo(0, 0); };
@@ -709,11 +785,13 @@
       '<label>Nombre</label><input class="inp" id="en" maxlength="60" value="' + esc(e.name) + '" placeholder="Regional de…">' +
       '<div class="row2"><div><label>Fecha</label><input class="inp" type="date" id="ed" value="' + esc(e.date) + '"></div><div><label>Ciudad</label><input class="inp" id="ec" maxlength="40" value="' + esc(e.city) + '"></div></div>' +
       '<div class="row2"><div><label>Rondas suizas</label><input class="inp" type="number" min="0" max="20" id="er" value="' + e.rounds + '"></div><div><label>Minutos/ronda</label><input class="inp" type="number" min="5" max="120" id="em" value="' + e.mins + '"></div></div>' +
+      (old ? '<button class="btn block" data-win>🏆 ' + (winnerOf(e.id) ? 'Cambiar ganador' : 'Poner ganador') + '</button>' : '') +
       '<div class="actions">' + (old ? '<button class="btn danger" data-del>Borrar</button>' : '') + '<button class="btn primary grow" data-ok>Guardar</button></div>');
+    var wb = $('[data-win]', w); if (wb) wb.onclick = function () { w.remove(); A.winner(e.id); };
     $('[data-ok]', w).onclick = function () {
       var n = $('#en', w).value.trim(), d = $('#ed', w).value;
       if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Falta el nombre o la fecha'); return; }
-      put('events', { id: e.id, name: n.slice(0, 60), date: d, city: $('#ec', w).value.trim().slice(0, 40), rounds: Math.max(0, Math.min(20, +$('#er', w).value || 0)), mins: Math.max(5, Math.min(120, +$('#em', w).value || 35)) });
+      put('events', { id: e.id, kind: e.kind || 'other', name: n.slice(0, 60), date: d, city: $('#ec', w).value.trim().slice(0, 40), rounds: Math.max(0, Math.min(20, +$('#er', w).value || 0)), mins: Math.max(5, Math.min(120, +$('#em', w).value || 35)) });
       L.ev = e.id; save(); w.close();
     };
     var dl = $('[data-del]', w);
@@ -878,7 +956,7 @@
     var mpts = list('misplays').filter(function (m) { return m.player_id === id; }).reduce(function (s, m) { return s + mingAvg(m.id).avg; }, 0);
     var w = sheet(head(esc(p.name)) +
       '<div class="card center">' + av(p, true) + '<div class="small">' + leaderLabel(p.leader_code, p.leader_name, p.leader_colors) + '</div>' + (p.deck ? '<div class="small muted">' + esc(p.deck) + '</div>' : '') +
-      '<div class="stats"><div class="stat"><b>' + recStr(r) + '</b><small>histórico</small></div><div class="stat"><b>' + r.wr + '%</b><small>victorias</small></div><div class="stat"><b>' + streak(ms) + '</b><small>mejor racha</small></div><div class="stat"><b>' + mpts.toFixed(1) + '</b><small>pts minguito</small></div></div></div>' +
+      '<div class="stats"><div class="stat"><b>' + recStr(r) + '</b><small>histórico</small></div><div class="stat"><b>' + r.wr + '%</b><small>victorias</small></div><div class="stat"><b>' + streak(ms) + '</b><small>mejor racha</small></div><div class="stat"><b>' + list('awards').filter(function (a) { return a.player_id === id && a.kind === 'win'; }).length + '</b><small>torneos ganados</small></div></div></div>' +
       awardsHtml(id) + shameHtml(ms) + rivalsHtml(ms) + leadersByEvent(ms) +
       '<div class="sec"><h2>Logros · ' + BADGES.filter(function (b) { return b.t(ms, id); }).length + '/' + BADGES.length + '</h2></div><div class="badges">' + got + '</div><button class="btn block" data-award>🏆 Marcar top o victoria de torneo</button><button class="btn block" data-edit>Editar pirata</button>');
     $('[data-edit]', w).onclick = function () { w.remove(); A.editPlayer(id); };

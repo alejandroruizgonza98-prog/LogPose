@@ -1,6 +1,6 @@
 /* Log Pose · service worker: la app abre sin conexión. Los datos van por Supabase y no se cachean aquí. */
-var CACHE = 'logpose-v14';
-var FILES = ['./', 'index.html', 'style.css?v=14', 'config.js?v=14', 'leaders.js?v=14', 'emblems.js?v=14', 'reference.js?v=14', 'app.js?v=14', 'icon.svg', 'manifest.webmanifest', 'fonts/rubik-dirt.woff2'];
+var CACHE = 'logpose-v15';
+var FILES = ['./', 'index.html', 'style.css?v=15', 'config.js?v=15', 'leaders.js?v=15', 'emblems.js?v=15', 'reference.js?v=15', 'app.js?v=15', 'icon.svg', 'manifest.webmanifest', 'fonts/rubik-dirt.woff2'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));

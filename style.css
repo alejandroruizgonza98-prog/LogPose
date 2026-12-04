@@ -247,3 +247,4 @@ table.rk .av { width: 28px; height: 28px; font-size: 15px; vertical-align: middl
 .badge.shame { background: #3b2412; color: #f6ecd4; border-color: var(--red); }
 .badge.shame small { color: #e8c9a0; }
 .badge.shame b { color: #ff8a7a; }
+.rk-view { margin-top: 6px; }
