@@ -248,3 +248,9 @@ table.rk .av { width: 28px; height: 28px; font-size: 15px; vertical-align: middl
 .badge.shame small { color: #e8c9a0; }
 .badge.shame b { color: #ff8a7a; }
 .rk-view { margin-top: 6px; }
+
+.note .mtext { font-size: 15px; margin: 8px 2px; white-space: pre-wrap; }
+.reacts { display: flex; gap: 6px; flex-wrap: wrap; }
+.react { padding: 5px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font-size: 16px; }
+.react b { font-size: 13px; }
+.react.on { background: var(--ink); color: var(--paper); }

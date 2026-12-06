@@ -3,7 +3,7 @@
   'use strict';
   var CFG = window.LP_CONFIG || {};
   var LEADERS = window.LP_LEADERS || [];
-  var TABLES = ['players', 'events', 'matches', 'misplays', 'misplay_votes', 'awards'];
+  var TABLES = ['players', 'events', 'matches', 'misplays', 'misplay_votes', 'awards', 'note_votes'];
   var COLORS = [
     { id: 'red', name: 'Rojo', hex: '#c0392b' }, { id: 'green', name: 'Verde', hex: '#27894f' },
     { id: 'blue', name: 'Azul', hex: '#2463a8' }, { id: 'purple', name: 'Morado', hex: '#7b3fa6' },
@@ -107,6 +107,7 @@
       list('misplays').forEach(function (m) { if (m.player_id === id) delete S.misplays[m.id]; });
     }
     if (table === 'players' || table === 'events') list('awards').forEach(function (a) { if (a.player_id === id || a.event_id === id) delete S.awards[a.id]; });
+    if (table === 'matches' || table === 'players' || table === 'events') list('note_votes').forEach(function (v) { var m = S.matches[v.match_id]; if (v.match_id === id || v.voter_id === id || !m) delete S.note_votes[v.id]; });
     if (table === 'misplays' || table === 'players') list('misplay_votes').forEach(function (v) { if (v.misplay_id === id || v.voter_id === id) delete S.misplay_votes[v.id]; });
     save();
     if (synced()) { L.pending.push({ kind: 'del', table: table, id: id }); save(); flush(); }
@@ -347,7 +348,7 @@
   /* ---------- UI shell ---------- */
   var TABS = [
     { id: 'home', i: '🧭', n: 'Inicio' }, { id: 'rounds', i: '📜', n: 'Rondas' }, { id: 'rank', i: '🏆', n: 'Ranking' },
-    { id: 'ming', i: '🤡', n: 'Minguito' }, { id: 'meta', i: '📊', n: 'Meta' }, { id: 'mu', i: '⚔️', n: 'Cruces' }, { id: 'more', i: '⚓', n: 'Más' },
+    { id: 'ming', i: '🤡', n: 'Minguito' }, { id: 'notes', i: '💬', n: 'Comentarios' }, { id: 'mu', i: '⚔️', n: 'Cruces' }, { id: 'more', i: '⚓', n: 'Más' },
   ];
   function render() {
     var ev = curEvent();
@@ -355,9 +356,10 @@
       '<button class="chip" data-a="pickEvent">Cambiar</button>';
     $('#tabs').innerHTML = TABS.map(function (t) { return '<button class="tab' + (L.tab === t.id ? ' on' : '') + '" data-a="tab" data-v="' + t.id + '"><span>' + t.i + '</span>' + t.n + '</button>'; }).join('');
     if (L.tab === 'bounty') L.tab = 'rank';
+    if (L.tab === 'meta') L.tab = 'mu';
     var v = $('#view');
     if (!players().length && L.tab !== 'more') { v.innerHTML = welcome(); return; }
-    v.innerHTML = ({ home: home, rounds: rounds, rank: rankPage, bounty: bountyPage, ming: mingPage, meta: meta, mu: matchups, more: more })[L.tab]();
+    v.innerHTML = ({ home: home, rounds: rounds, rank: rankPage, bounty: bountyPage, ming: mingPage, notes: notesPage, mu: function () { return matchups() + meta(); }, more: more })[L.tab]();
     if (L.tab === 'more') { tick(); if (L.syncText) setSync(L.syncText); }
     var tq = $('#turnq'); if (tq) tq.oninput = function () { L.turnQ = tq.value; save(); var pos = tq.selectionStart; render(); var n = $('#turnq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
   }
@@ -451,6 +453,25 @@
         }).join('') + '</div><div class="right"><button class="link" data-a="logMisplay" data-v="' + m.id + '">Editar</button></div></div>';
     }).join('');
     return h;
+  }
+  // Comentarios: las notas de las rondas, con reacciones del grupo
+  var REACT = ['👍', '😂', '🔥', '🤡', '💀'];
+  function noteVotes(mid) { return list('note_votes').filter(function (v) { return v.match_id === mid; }); }
+  function notesPage() {
+    var all = list('matches').filter(function (m) { return (m.notes || '').trim(); });
+    var ms = L.scope === 'all' ? all : all.filter(function (m) { var e = curEvent(); return e && m.event_id === e.id; });
+    var sort = L.noteSort || 'new';
+    ms.sort(sort === 'top' ? function (a, b) { return noteVotes(b.id).length - noteVotes(a.id).length || (b.created_at || '').localeCompare(a.created_at || ''); } : function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
+    var h = '<div class="sec"><h2>💬 Comentarios</h2>' + scopeSwitch() + '</div>' +
+      '<div class="seg sm" style="margin-bottom:8px"><button class="' + (sort === 'new' ? 'on' : '') + '" data-a="noteSort" data-v="new">Recientes</button><button class="' + (sort === 'top' ? 'on' : '') + '" data-a="noteSort" data-v="top">Más votados</button></div>';
+    if (!ms.length) return h + '<p class="muted center">Aún no hay comentarios' + (L.scope === 'all' ? '' : ' en este torneo') + '. Se escriben en las notas al registrar una partida.</p>';
+    return h + ms.map(function (m) {
+      var p = S.players[m.player_id], e = S.events[m.event_id], vs = noteVotes(m.id), mine = L.me ? S.note_votes[m.id + ':' + L.me] : null;
+      var cnt = {}; vs.forEach(function (v) { cnt[v.emoji] = (cnt[v.emoji] || 0) + 1; });
+      var res = { W: ['V', 'win'], L: ['D', 'loss'], D: ['E', 'draw'] }[m.result];
+      return '<div class="card note"><div class="cardhead">' + av(p) + '<span class="grow"><b>' + esc(p ? p.name : '?') + '</b> <small class="muted">vs ' + esc(m.opp_player_id && S.players[m.opp_player_id] ? S.players[m.opp_player_id].name : (m.opp_name || m.opp_leader_name || '?')) + '</small><br><small class="muted">' + (e ? esc(e.name) : '') + (m.stage ? ' · ' + esc(m.stage) : m.round ? ' · R' + m.round : '') + '</small></span><span class="res ' + res[1] + '">' + res[0] + '</span></div>' +
+        '<p class="mtext">' + esc(m.notes) + '</p><div class="reacts">' + REACT.map(function (r) { return '<button class="react' + (mine && mine.emoji === r ? ' on' : '') + '" data-a="noteVote" data-v="' + m.id + '" data-e="' + r + '">' + r + (cnt[r] ? ' <b>' + cnt[r] + '</b>' : '') + '</button>'; }).join('') + '</div></div>';
+    }).join('');
   }
   function meta() {
     var ms = scopeMatches();
@@ -903,6 +924,14 @@
     };
     var dl = $('[data-del]', w);
     if (dl) dl.onclick = function () { if (window.confirm('¿Borrar este minguito?')) { del('misplays', m.id); w.close(); } };
+  };
+  A.noteSort = function (v) { L.noteSort = v; save(); render(); };
+  // una reacción por persona y comentario; tocar la misma la quita
+  A.noteVote = function (mid, el) {
+    if (!S.players[L.me]) { toast('Primero elige quién eres'); A.whoAmI(); return; }
+    var e = el.getAttribute('data-e'), id = mid + ':' + L.me, cur = S.note_votes[id];
+    if (cur && cur.emoji === e) del('note_votes', id); else put('note_votes', { id: id, match_id: mid, voter_id: L.me, emoji: e });
+    render();
   };
   A.vote = function (mid, el) {
     if (!S.players[L.me]) { toast('Primero elige quién eres'); A.whoAmI(); return; }

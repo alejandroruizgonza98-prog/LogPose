@@ -111,3 +111,15 @@ create table if not exists public.awards (
 alter table public.awards enable row level security;
 drop policy if exists crew_rw on public.awards;
 create policy crew_rw on public.awards for all to anon, authenticated using (crew = (select public.crew_hash())) with check (crew = (select public.crew_hash()));
+
+-- v4: reacciones a los comentarios de las rondas
+create table if not exists public.note_votes (
+  id text primary key, crew text not null,
+  match_id text not null references public.matches(id) on delete cascade,
+  voter_id text not null references public.players(id) on delete cascade,
+  emoji text not null check (emoji in ('👍','😂','🔥','🤡','💀')),
+  updated_at timestamptz not null default now()
+);
+alter table public.note_votes enable row level security;
+drop policy if exists crew_rw on public.note_votes;
+create policy crew_rw on public.note_votes for all to anon, authenticated using (crew = (select public.crew_hash())) with check (crew = (select public.crew_hash()));
