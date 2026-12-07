@@ -32,7 +32,7 @@ jobs:
       - name: Preparar proyecto Capacitor
         run: |
           mkdir -p build/www
-          cp -r index.html app.js style.css config.js leaders.js emblems.js reference.js sw.js manifest.webmanifest icon.svg fonts build/www/
+          cp -r index.html app.js style.css config.js leaders.js emblems.js reference.js sw.js manifest.webmanifest icon.svg lloreria.jpg fonts build/www/
           cd build
           npm init -y >/dev/null
           npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/assets@3

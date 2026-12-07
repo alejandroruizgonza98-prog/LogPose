@@ -254,3 +254,8 @@ table.rk .av { width: 28px; height: 28px; font-size: 15px; vertical-align: middl
 .react { padding: 5px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font-size: 16px; }
 .react b { font-size: 13px; }
 .react.on { background: var(--ink); color: var(--paper); }
+
+.shame-img { height: 18px; width: auto; vertical-align: middle; border-radius: 3px; }
+.shame-img.big { display: block; height: auto; width: 100%; max-width: 260px; margin: 0 auto 6px; border-radius: 8px; border: 2px solid var(--ink); }
+.badge.shame.wide { grid-column: 1 / -1; }
+.cry .shame-img.big { max-width: 300px; margin-bottom: 8px; }
