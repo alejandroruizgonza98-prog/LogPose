@@ -978,10 +978,48 @@
     if (!got.length) return '';
     return '<div class="sec"><h2>💀 Emblemas de la vergüenza</h2></div><div class="badges">' + got.map(function (b) { var n = b.c(ms, pid); return '<div class="badge on shame' + (b.img ? ' wide' : '') + '"><span>' + shameIcon(b, true) + '</span><b>' + b.n + (n > 1 ? ' ×' + n : '') + '</b><small>' + b.d + (n > 1 ? ' ' + n + ' veces' : '') + '</small></div>'; }).join('') + '</div>';
   }
+  // líder de un hito: el apuntado al poner el ganador o, si no, el que usó en sus partidas de ese torneo
+  function awardLeader(a) {
+    if (a.leader_name) return { code: a.leader_code, name: a.leader_name, colors: a.leader_colors || [] };
+    var m = list('matches').filter(function (x) { return x.player_id === a.player_id && x.event_id === a.event_id && x.my_leader_name; }).sort(byTime).pop();
+    return m ? { code: m.my_leader_code, name: m.my_leader_name, colors: m.my_colors || [] } : { name: '' };
+  }
+  // % de victorias con cada líder (y yendo 1.º / 2.º)
+  function leaderStatsHtml(ms) {
+    var o = {};
+    ms.forEach(function (m) { var k = m.my_leader_code || m.my_leader_name; if (!k) return; (o[k] = o[k] || { name: m.my_leader_name, code: m.my_leader_code, cols: m.my_colors, ms: [] }).ms.push(m); });
+    var rows = Object.keys(o).map(function (k) { return o[k]; }).sort(function (a, b) { return b.ms.length - a.ms.length; });
+    if (!rows.length) return '';
+    var pc = function (r) { return r.n ? r.wr + '%' : '—'; };
+    return '<div class="sec"><h2>🃏 Win rate por líder</h2></div><div class="card"><table class="mu"><thead><tr><th>Líder</th><th>Total</th><th>1.º</th><th>2.º</th></tr></thead><tbody>' + rows.map(function (x) {
+      var r = record(x.ms), f = record(x.ms.filter(function (m) { return m.went_first === true; })), s = record(x.ms.filter(function (m) { return m.went_first === false; }));
+      var cls = function (q) { return !q.n ? 'na' : q.wr >= 55 ? 'good' : q.wr <= 45 ? 'bad' : 'even'; };
+      return '<tr><td>' + dots(x.cols) + ' <b>' + esc(x.name) + '</b><small>' + esc(x.code || '') + '</small></td><td class="' + cls(r) + '"><b>' + pc(r) + '</b><small>' + recStr(r) + '</small></td><td class="' + cls(f) + '"><b>' + pc(f) + '</b><small>' + (f.n ? recStr(f) : '') + '</small></td><td class="' + cls(s) + '"><b>' + pc(s) + '</b><small>' + (s.n ? recStr(s) : '') + '</small></td></tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  // comentarios del jugador (notas de sus partidas) con sus reacciones
+  function playerNotesHtml(ms) {
+    var ns = ms.filter(function (m) { return (m.notes || '').trim(); }).sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
+    if (!ns.length) return '';
+    return '<div class="sec"><h2>💬 Sus comentarios · ' + ns.length + '</h2></div>' + ns.slice(0, 15).map(function (m) {
+      var e = S.events[m.event_id], vs = noteVotes(m.id), cnt = {};
+      vs.forEach(function (v) { cnt[v.emoji] = (cnt[v.emoji] || 0) + 1; });
+      var res = { W: ['V', 'win'], L: ['D', 'loss'], D: ['E', 'draw'] }[m.result];
+      var vsName = m.opp_player_id && S.players[m.opp_player_id] ? S.players[m.opp_player_id].name : (m.opp_name || m.opp_leader_name || '?');
+      return '<div class="card note"><div class="cardhead"><span class="grow"><small class="muted">vs <b>' + esc(vsName) + '</b> · ' + (e ? esc(e.name) : '') + (m.stage ? ' · ' + esc(m.stage) : m.round ? ' · R' + m.round : '') + '</small></span><span class="res ' + res[1] + '">' + res[0] + '</span></div><p class="mtext">' + esc(m.notes) + '</p>' +
+        (vs.length ? '<div class="reacts">' + REACT.filter(function (r) { return cnt[r]; }).map(function (r) { return '<span class="react">' + r + ' <b>' + cnt[r] + '</b></span>'; }).join('') + '</div>' : '') + '</div>';
+    }).join('') + (ns.length > 15 ? '<p class="small muted center">Y ' + (ns.length - 15) + ' más en la pestaña 💬 Comentarios.</p>' : '');
+  }
   function awardsHtml(pid) {
     var aw = list('awards').filter(function (a) { return a.player_id === pid; }).sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
     if (!aw.length) return '';
-    return '<div class="sec"><h2>🏆 Hitos</h2></div><div class="card">' + aw.map(function (a) { var e = S.events[a.event_id]; return '<button class="line" data-a="award" data-v="' + pid + '" data-id="' + a.id + '"><span class="big-emo">' + (a.kind === 'win' ? '🏅' : '🏆') + '</span><span class="grow"><b>' + esc(a.text || (a.kind === 'win' ? 'Campeón' : 'Top cut')) + '</b><br><small class="muted">' + (e ? esc(e.name) + ' · ' + fmtDate(e.date) : '') + '</small></span>✏️</button>'; }).join('') + '</div>';
+    aw.sort(function (a, b) { var ea = S.events[a.event_id], eb = S.events[b.event_id]; return ((eb && eb.date) || '').localeCompare((ea && ea.date) || ''); });
+    return '<div class="sec"><h2>🏆 Hitos</h2></div><div class="card">' + aw.map(function (a) {
+      var e = S.events[a.event_id], ld = awardLeader(a);
+      var act = a.kind === 'win' && e ? 'data-a="winner" data-v="' + e.id + '"' : 'data-a="award" data-v="' + pid + '" data-id="' + a.id + '"';
+      return '<button class="line" ' + act + '><span class="big-emo">' + (a.kind === 'win' ? '🏅' : '🏆') + '</span><span class="grow"><b>' + esc(a.text || (a.kind === 'win' ? 'Campeón' : 'Top cut')) + '</b><br><small class="muted">' + (e ? esc(e.name) + ' · ' + fmtDate(e.date) : '') + '</small></span>' +
+        (ld.name ? '<span class="aw-leader"><span>' + dots(ld.colors) + ' <b>' + esc(ld.name) + '</b></span>' + (ld.code ? '<small>' + esc(ld.code) + '</small>' : '') + '</span>' : '<small class="muted">sin líder</small>') + '</button>';
+    }).join('') + '</div>';
   }
   // marcar (o editar) un top / victoria de torneo
   A.award = function (pid, el) {
@@ -1005,7 +1043,7 @@
     var w = sheet(head(esc(p.name)) +
       '<div class="card center">' + av(p, true) + '<div class="small">' + leaderLabel(p.leader_code, p.leader_name, p.leader_colors) + '</div>' + (p.deck ? '<div class="small muted">' + esc(p.deck) + '</div>' : '') +
       '<div class="stats"><div class="stat"><b>' + recStr(r) + '</b><small>histórico</small></div><div class="stat"><b>' + r.wr + '%</b><small>victorias</small></div><div class="stat"><b>' + streak(ms) + '</b><small>mejor racha</small></div><div class="stat"><b>' + list('awards').filter(function (a) { return a.player_id === id && a.kind === 'win'; }).length + '</b><small>torneos ganados</small></div></div></div>' +
-      awardsHtml(id) + shameHtml(ms, id) + rivalsHtml(ms) + leadersByEvent(ms) +
+      awardsHtml(id) + leaderStatsHtml(ms) + shameHtml(ms, id) + rivalsHtml(ms) + leadersByEvent(ms) + playerNotesHtml(ms) +
       '<div class="sec"><h2>Logros · ' + BADGES.filter(function (b) { return b.t(ms, id); }).length + '/' + BADGES.length + '</h2></div><div class="badges">' + got + '</div><button class="btn block" data-award>🏆 Marcar top o victoria de torneo</button><button class="btn block" data-edit>Editar pirata</button>');
     $('[data-edit]', w).onclick = function () { w.remove(); A.editPlayer(id); };
     $('[data-award]', w).onclick = function () { w.remove(); A.award(id); };

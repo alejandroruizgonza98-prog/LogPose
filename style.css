@@ -259,3 +259,6 @@ table.rk .av { width: 28px; height: 28px; font-size: 15px; vertical-align: middl
 .shame-img.big { display: block; height: auto; width: 100%; max-width: 260px; margin: 0 auto 6px; border-radius: 8px; border: 2px solid var(--ink); }
 .badge.shame.wide { grid-column: 1 / -1; }
 .cry .shame-img.big { max-width: 300px; margin-bottom: 8px; }
+
+.aw-leader { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 13px; max-width: 45%; }
+.aw-leader small { font-size: 10px; color: var(--ink2); }
