@@ -250,14 +250,14 @@
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function cryEvents(pid) {
     var by = {}, td = today();
-    list('matches').forEach(function (m) { var e = S.events[m.event_id]; if (!e || e.date >= td) return; var x = by[m.event_id] = by[m.event_id] || {}; x[m.player_id] = (x[m.player_id] || 0) + 1; });
+    list('matches').forEach(function (m) { var e = S.events[m.event_id]; if (!e || e.date >= td || !isStore(e)) return; var x = by[m.event_id] = by[m.event_id] || {}; x[m.player_id] = (x[m.player_id] || 0) + 1; });
     return Object.keys(by).filter(function (eid) {
       var x = by[eid], ids = Object.keys(x); if (ids.length < 2 || !x[pid]) return false;
       var mx = Math.max.apply(null, ids.map(function (k) { return x[k]; }));
       return x[pid] < mx;
     }).map(function (eid) { return S.events[eid]; });
   }
-  SHAME.push({ img: 'lloreria.jpg', i: '😭', n: 'A llorar a la llorería', d: 'No registraste todas tus rondas de un torneo', t: function (ms, pid) { return cryEvents(pid).length > 0; }, c: function (ms, pid) { return cryEvents(pid).length; } });
+  SHAME.push({ img: 'lloreria.jpg', i: '😭', n: 'A llorar a la llorería', d: 'No registraste todas tus rondas de un torneo de la Lotus', t: function (ms, pid) { return cryEvents(pid).length > 0; }, c: function (ms, pid) { return cryEvents(pid).length; } });
   function shameOf(ms, pid) { return SHAME.filter(function (b) { return b.t(ms, pid); }); }
   function shameIcon(b, big) { return b.img ? '<img class="shame-img' + (big ? ' big' : '') + '" src="' + b.img + '" alt="' + esc(b.n) + '">' : b.i; }
 
@@ -349,7 +349,7 @@
     h += '<div class="sec"><h2>😭 Ranking de la llorería</h2></div><div class="card cry"><img class="shame-img big" src="lloreria.jpg" alt="A llorar a la llorería">' +
       (cry.length ? cry.map(function (x, i) { return '<button class="line" data-a="playerSheet" data-v="' + x.p.id + '"><span class="pos">' + (i + 1) + '</span>' + av(x.p) + '<span class="grow"><b>' + esc(x.p.name) + '</b><br><small class="muted">' + x.ev.map(function (e) { return esc(e.name); }).join(', ') + '</small></span><span class="rec bad">' + x.ev.length + ' 😭</span></button>'; }).join('')
         : '<p class="small center muted">Nadie se ha dejado rondas sin apuntar en ' + rkLabel() + '. 👏</p>') +
-      '<p class="small muted">Cuenta los torneos ya terminados en los que alguien registró menos rondas que el que más registró.</p></div>';
+      '<p class="small muted">Cuenta los torneos de la War Lotus ya terminados en los que alguien registró menos rondas que el que más registró.</p></div>';
     // rivalidades más jugadas entre jugadores de la tienda
     var pairs = {};
     ms.forEach(function (m) { if (!m.opp_player_id || !S.players[m.opp_player_id]) return; var a = m.player_id < m.opp_player_id ? m.player_id : m.opp_player_id, b = a === m.player_id ? m.opp_player_id : m.player_id, key = a + '|' + b; var x = pairs[key] = pairs[key] || { a: a, b: b, wa: 0, wb: 0, rows: {} }; var id = m.pair_id || m.id; if (x.rows[id]) return; x.rows[id] = 1; if (m.result === 'W') { if (m.player_id === a) x.wa++; else x.wb++; } else if (m.result === 'L') { if (m.player_id === a) x.wb++; else x.wa++; } });
