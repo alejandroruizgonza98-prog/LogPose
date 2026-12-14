@@ -467,7 +467,7 @@
         '<div class="w-sub">VIVO O MUERTO</div><div class="w-name">' + esc(x.p.name) + '</div><div class="w-bounty">' + berries(x.b) + '</div><div class="w-meta">' + title(x.b) + ' · ' + recStr(x.r) + '</div>' + (got ? '<div class="w-badges">' + got + '</div>' : '') + '</button>';
     }).join('');
     h += '</div><details class="card"><summary><b>¿Cómo se calcula?</b></summary><p class="small">Victoria 30M · Empate 10M · 5M por cada victoria de tu mejor racha · Top cut: 50M por cada fase alcanzada · 5M por zarpar.</p>' +
-      '<p class="small"><b>Insignias:</b><br>' + BADGES.filter(function (b) { return !b.hidden; }).map(function (b) { return b.i + ' <b>' + b.n + '</b>: ' + b.d; }).join('<br>') + '<br><i>…y unas cuantas secretas 🤫</i>' + '</p></details>';
+      '<p class="small"><b>Insignias:</b> hay ' + BADGES.length + ' por desbloquear. Se desvelan cuando alguien las consigue 🤫</p></details>';
     return h;
   }
   function mingPage() {
@@ -1112,13 +1112,15 @@
   A.playerSheet = function (id) {
     var p = S.players[id]; if (!p) return;
     var ms = list('matches').filter(function (m) { return m.player_id === id; }), r = record(ms);
-    var got = BADGES.filter(function (b) { return !b.hidden || b.t(ms, id); }).map(function (b) { return '<div class="badge' + (b.t(ms, id) ? ' on' : '') + (b.hidden ? ' secret' : '') + '"><span>' + badgeIcon(b) + '</span><b>' + b.n + '</b><small>' + b.d + '</small></div>'; }).join('');
+    var earned = BADGES.filter(function (b) { return b.t(ms, id); }), left = BADGES.length - earned.length;
+    var got = earned.map(function (b) { return '<div class="badge' + (b.t(ms, id) ? ' on' : '') + (b.hidden ? ' secret' : '') + '"><span>' + badgeIcon(b) + '</span><b>' + b.n + '</b><small>' + b.d + '</small></div>'; }).join('');
     var mpts = list('misplays').filter(function (m) { return m.player_id === id; }).reduce(function (s, m) { return s + mingAvg(m.id).avg; }, 0);
     var w = sheet(head(esc(p.name)) +
       '<div class="card center">' + av(p, true) + '<div class="small">' + leaderLabel(p.leader_code, p.leader_name, p.leader_colors) + '</div>' + (p.deck ? '<div class="small muted">' + esc(p.deck) + '</div>' : '') +
       '<div class="stats"><div class="stat"><b>' + recStr(r) + '</b><small>histórico</small></div><div class="stat"><b>' + r.wr + '%</b><small>victorias</small></div><div class="stat"><b>' + streak(ms) + '</b><small>mejor racha</small></div><div class="stat"><b>' + list('awards').filter(function (a) { return a.player_id === id && a.kind === 'win'; }).length + '</b><small>torneos ganados</small></div></div></div>' +
       awardsHtml(id) + leaderStatsHtml(ms) + shameHtml(ms, id) + rivalsHtml(ms) + leadersByEvent(ms) + playerNotesHtml(ms) +
-      '<div class="sec"><h2>Logros · ' + BADGES.filter(function (b) { return b.t(ms, id); }).length + '/' + BADGES.filter(function (b) { return !b.hidden; }).length + '</h2></div><div class="badges">' + got + '</div><button class="btn block" data-award>🏆 Marcar top o victoria de torneo</button><button class="btn block" data-edit>Editar pirata</button>');
+      '<div class="sec"><h2>Logros · ' + earned.length + '</h2></div>' + (earned.length ? '<div class="badges">' + got + '</div>' : '<p class="small muted center">Todavía ninguna. ¡A por la primera!</p>') +
+      (left ? '<div class="badge-left">🔒 Te faltan <b>' + left + '</b> insignia' + (left === 1 ? '' : 's') + ' por desbloquear</div>' : '<div class="badge-left done">🏴‍☠️ ¡Las tienes todas!</div>') + '<button class="btn block" data-award>🏆 Marcar top o victoria de torneo</button><button class="btn block" data-edit>Editar pirata</button>');
     $('[data-edit]', w).onclick = function () { w.remove(); A.editPlayer(id); };
     $('[data-award]', w).onclick = function () { w.remove(); A.award(id); };
   };
