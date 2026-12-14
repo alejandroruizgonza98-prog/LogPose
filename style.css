@@ -280,3 +280,6 @@ table.rk .av { width: 28px; height: 28px; font-size: 15px; vertical-align: middl
 
 .badge-left { margin: 8px 0 12px; padding: 10px; text-align: center; border: 2px dashed var(--ink); border-radius: 8px; background: rgba(42, 26, 11, .06); font-size: 14px; }
 .badge-left.done { border-style: solid; background: #fff4cf; }
+
+#upd { position: fixed; left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--sea); color: #fff7e6; border: 2px solid var(--gold); border-radius: 10px; font-weight: 700; box-shadow: 0 4px 0 rgba(0,0,0,.3); }
+#upd .chip { color: var(--gold); border-color: var(--gold); }

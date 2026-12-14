@@ -1224,6 +1224,34 @@
   render();
   pull(true);
   setInterval(function () { if (!document.hidden) pull(true); }, 20000);
-  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () {});
+  /* ---------- actualizaciones ---------- */
+  function updateBar(html) { var b = $('#upd'); if (!b) { b = document.createElement('div'); b.id = 'upd'; document.body.appendChild(b); } b.innerHTML = html; }
+  // web: el service worker nuevo se activa solo; se avisa para recargar
+  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+    var hadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadCtrl) { hadCtrl = true; return; }
+      updateBar('🆕 Hay una versión nueva de Log Pose <button class="chip" data-a="reloadApp">Actualizar</button>');
+    });
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      var check = function () { reg.update().catch(function () {}); };
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+      setInterval(check, 30 * 60000);
+    }).catch(function () {});
+  }
+  A.reloadApp = function () { location.reload(); };
+  // APK: si hay una versión nueva de la parte nativa, avisa y abre el instalador
+  (function () {
+    var App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (!App || !App.getInfo) return;
+    App.getInfo().then(function (info) {
+      var mine = +info.build || 0;
+      return fetch('https://api.github.com/repos/alejandroruizgonza98-prog/LogPose/releases/latest').then(function (r) { return r.json(); }).then(function (rel) {
+        var last = +String(rel.tag_name || '').replace(/\D/g, '') || 0;
+        if (last > mine) updateBar('📲 Hay una nueva versión de la app <button class="chip" data-a="getApk">Descargar</button>');
+      });
+    }).catch(function () {});
+  })();
+  A.getApk = function () { window.open('https://github.com/alejandroruizgonza98-prog/LogPose/releases/latest/download/LogPose.apk', '_system'); };
   window.LP = { S: S, L: L, A: A, render: render };
 })();

@@ -1,10 +1,12 @@
-# Genera el APK de Log Pose (Android) con Capacitor en cada cambio de main
-# y lo publica en Releases: https://github.com/alejandroruizgonza98-prog/LogPose/releases/latest/download/LogPose.apk
+# Genera el APK de Log Pose (Android) con Capacitor y lo publica en Releases.
+# El APK carga la web publicada en GitHub Pages, así que los cambios de la app llegan solos;
+# solo hace falta un APK nuevo si cambia esta parte nativa (este archivo o el icono). Descarga: https://github.com/alejandroruizgonza98-prog/LogPose/releases/latest/download/LogPose.apk
 name: APK Android
 
 on:
   push:
     branches: [main]
+    paths: ['.github/workflows/apk.yml', 'icon.svg']
   workflow_dispatch:
 
 permissions:
@@ -35,9 +37,16 @@ jobs:
           cp -r index.html app.js style.css config.js leaders.js emblems.js reference.js sw.js manifest.webmanifest icon.svg lloreria.jpg fonts build/www/
           cd build
           npm init -y >/dev/null
-          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/assets@3
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7 @capacitor/assets@3
           npx cap init "Log Pose" com.alejandroruiz.logpose --web-dir www
+          # la app carga la web publicada: así se actualiza sola sin reinstalar
+          node -e "const f='capacitor.config.json',c=require('./'+f);c.server={url:'https://alejandroruizgonza98-prog.github.io/LogPose/',androidScheme:'https'};require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+          cat capacitor.config.json
           npx cap add android
+          npx cap sync android
+          # número de versión = número de compilación (la app lo compara con la última release)
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
 
       - name: Icono de la app
         run: |
