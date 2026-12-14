@@ -126,3 +126,22 @@ create policy crew_rw on public.note_votes for all to anon, authenticated using 
 
 -- v5: dado ganado/perdido en cada ronda
 alter table public.matches add column if not exists won_die boolean;
+
+-- v6: administradores (PIN) e imágenes de insignias. El PIN se guarda como hash:
+--   insert into public.crew_admins (crew, pin_hash) values (encode(extensions.digest('<código>','sha256'),'hex'), encode(extensions.digest('<PIN>','sha256'),'hex'));
+create table if not exists public.crew_admins (crew text primary key, pin_hash text not null);
+alter table public.crew_admins enable row level security;
+revoke all on public.crew_admins from anon, authenticated;
+create or replace function public.is_crew_admin() returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.crew_admins a where a.crew = public.crew_hash()
+    and a.pin_hash = encode(extensions.digest(coalesce(current_setting('request.headers', true)::json->>'x-admin', ''), 'sha256'), 'hex'))
+$$;
+create table if not exists public.badge_images (
+  id text primary key, crew text not null, badge text not null check (char_length(badge) <= 60),
+  image text not null check (char_length(image) <= 90000 and image like 'data:image/%'), updated_at timestamptz not null default now()
+);
+alter table public.badge_images enable row level security;
+create policy bi_read on public.badge_images for select to anon, authenticated using (crew = (select public.crew_hash()));
+create policy bi_insert on public.badge_images for insert to anon, authenticated with check (crew = (select public.crew_hash()) and (select public.is_crew_admin()));
+create policy bi_update on public.badge_images for update to anon, authenticated using (crew = (select public.crew_hash()) and (select public.is_crew_admin())) with check (crew = (select public.crew_hash()) and (select public.is_crew_admin()));
+create policy bi_delete on public.badge_images for delete to anon, authenticated using (crew = (select public.crew_hash()) and (select public.is_crew_admin()));

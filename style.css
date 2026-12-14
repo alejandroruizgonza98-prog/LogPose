@@ -273,3 +273,7 @@ table.rk .av { width: 28px; height: 28px; font-size: 15px; vertical-align: middl
 .wk.on small, .wk.on span { color: #ffe9b8; }
 .badge.secret.on { background: linear-gradient(135deg, #fff4cf, #f3d6ff); }
 .badge.secret.on::after { content: 'secreta'; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: #7b3fa6; }
+
+.badge-img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 2px solid var(--ink); display: block; margin: 0 auto 2px; }
+.badge-prev { width: 44px; text-align: center; font-size: 26px; flex: none; }
+.w-badges .shame-img { height: 18px; }

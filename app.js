@@ -3,7 +3,7 @@
   'use strict';
   var CFG = window.LP_CONFIG || {};
   var LEADERS = window.LP_LEADERS || [];
-  var TABLES = ['players', 'events', 'matches', 'misplays', 'misplay_votes', 'awards', 'note_votes'];
+  var TABLES = ['players', 'events', 'matches', 'misplays', 'misplay_votes', 'awards', 'note_votes', 'badge_images'];
   var COLORS = [
     { id: 'red', name: 'Rojo', hex: '#c0392b' }, { id: 'green', name: 'Verde', hex: '#27894f' },
     { id: 'blue', name: 'Azul', hex: '#2463a8' }, { id: 'purple', name: 'Morado', hex: '#7b3fa6' },
@@ -73,6 +73,7 @@
   function api(path, opts) {
     opts = opts || {};
     var h = { apikey: CFG.SUPABASE_KEY, Authorization: 'Bearer ' + CFG.SUPABASE_KEY, 'x-crew': L.crew, 'Content-Type': 'application/json' };
+    if (L.adminPin) h['x-admin'] = L.adminPin;
     Object.assign(h, opts.headers || {});
     return fetch(CFG.SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/' + path, { method: opts.method || 'GET', headers: h, body: opts.body }).then(function (r) {
       if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + ' ' + t.slice(0, 160)); });
@@ -273,7 +274,10 @@
   }
   SHAME.push({ img: 'lloreria.jpg', i: '😭', n: 'A llorar a la llorería', d: 'No registraste todas tus rondas de un torneo de la Lotus', t: function (ms, pid) { return cryEvents(pid).length > 0; }, c: function (ms, pid) { return cryEvents(pid).length; } });
   function shameOf(ms, pid) { return SHAME.filter(function (b) { return b.t(ms, pid); }); }
-  function shameIcon(b, big) { return b.img ? '<img class="shame-img' + (big ? ' big' : '') + '" src="' + b.img + '" alt="' + esc(b.n) + '">' : b.i; }
+  function bkey(b) { return norm(b.n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function bimg(b) { var r = S.badge_images[(L.hash || 'local').slice(0, 10) + ':' + bkey(b)]; return r && /^data:image\/(jpeg|png|webp);base64,/.test(r.image) ? r.image : (b.img || ''); }
+  function shameIcon(b, big) { var src = bimg(b); return src ? '<img class="shame-img' + (big ? ' big' : '') + '" src="' + src + '" alt="' + esc(b.n) + '">' : b.i; }
+  function badgeIcon(b) { var src = bimg(b); return src ? '<img class="badge-img" src="' + src + '" alt="">' : b.i; }
 
   // ganadores de cada mes ya terminado (más victorias; empate → mejor %)
   function monthKings() {
@@ -458,7 +462,7 @@
     var h = '<div class="sec"><h2>Tablón de recompensas</h2>' + scopeSwitch() + '</div><div class="posters">';
     h += rows.map(function (x, i) {
       var pm = ms.filter(function (m) { return m.player_id === x.p.id; });
-      var got = BADGES.filter(function (b) { return b.t(pm, x.p.id); }).concat(shameOf(pm, x.p.id)).map(function (b) { return shameIcon(b); }).join(' ');
+      var got = BADGES.filter(function (b) { return b.t(pm, x.p.id); }).map(function (b) { return bimg(b) ? Object.assign({}, b, { img: bimg(b) }) : b; }).concat(shameOf(pm, x.p.id)).map(function (b) { return shameIcon(b); }).join(' ');
       return '<button class="wanted' + (i === 0 && x.b ? ' first' : '') + '" data-a="playerSheet" data-v="' + x.p.id + '"><div class="w-title">SE BUSCA</div><div class="w-photo' + (x.p.photo ? ' photo' : '') + '" style="--pc:' + esc(pbg(x.p)) + '">' + face(x.p) + '</div>' +
         '<div class="w-sub">VIVO O MUERTO</div><div class="w-name">' + esc(x.p.name) + '</div><div class="w-bounty">' + berries(x.b) + '</div><div class="w-meta">' + title(x.b) + ' · ' + recStr(x.r) + '</div>' + (got ? '<div class="w-badges">' + got + '</div>' : '') + '</button>';
     }).join('');
@@ -645,6 +649,8 @@
       players().map(function (p) { return '<button class="line" data-a="editPlayer" data-v="' + p.id + '">' + av(p) + '<span class="grow"><b>' + esc(p.name) + '</b>' + (p.id === L.me ? ' <small class="tag">tú</small>' : '') + '<br><small>' + (p.leader_name ? dots(p.leader_colors) + ' ' + esc(p.leader_name) + ' <span class="muted">' + esc(p.leader_code) + '</span>' : '<span class="muted">sin líder</span>') + '</small></span>✏️</button>'; }).join('') +
       '<button class="btn block" data-a="editPlayer">+ Añadir pirata</button>' +
       (players().length ? '<button class="btn ghost block" data-a="whoAmI">Cambiar quién soy' + (me() ? ' (' + esc(me().name) + ')' : '') + '</button>' : '') + '</div>';
+    h += '<div class="sec"><h2>Administración</h2></div><div class="card"><button class="line" data-a="admin"><span class="big-emo">🔐</span><span class="grow"><b>' + (L.isAdmin ? 'Modo administrador activo' : 'Modo administrador') + '</b><br><small class="muted">' + (L.isAdmin ? 'Puedes cambiar las imágenes de las insignias' : 'Solo con el PIN de administrador') + '</small></span></button>' +
+      (L.isAdmin ? '<button class="line" data-a="badgeImgs"><span class="big-emo">🖼️</span><span class="grow"><b>Imágenes de insignias</b><br><small class="muted">Sube o quita la imagen de cualquier insignia (también las secretas)</small></span></button>' : '') + '</div>';
     h += '<div class="sec"><h2>Eventos</h2></div><div class="card"><button class="line" data-a="toggleAuto"><span class="big-emo">🏯</span><span class="grow"><b>Abrir en el torneo del domingo</b><br><small class="muted">Al abrir la app se elige solo el torneo del próximo domingo a las 17:00 (lo crea si no existe)</small></span><span class="switch' + (L.autoSunday === false ? '' : ' on') + '"></span></button></div><div class="card">' + events().map(function (e) { return '<button class="line" data-a="editEvent" data-v="' + e.id + '">🏯<span class="grow"><b>' + esc(e.name) + '</b>' + (ev && e.id === ev.id ? ' <small class="tag">activo</small>' : '') + '<br><small class="muted">' + fmtDate(e.date) + (e.city ? ' · ' + esc(e.city) : '') + '</small></span>✏️</button>'; }).join('') +
       '<button class="btn block" data-a="editEvent">+ Nuevo evento</button></div>';
     h += '<p class="small muted center">Log Pose · ' + LEADERS.length + ' líderes (hasta OP18)</p>';
@@ -729,6 +735,39 @@
       .sort(function (x, y) { return x.date.localeCompare(y.date) || (/^Torneo Lotus/.test(x.name) - /^Torneo Lotus/.test(y.name)); });
   }
   A.setEv = function (v) { L.ev = v; L.scope = 'event'; save(); render(); var e = S.events[v]; if (e) toast('Apuntando en ' + e.name); };
+  A.admin = function () {
+    if (L.isAdmin) { if (window.confirm('¿Salir del modo administrador en este móvil?')) { L.adminPin = ''; L.isAdmin = 0; save(); render(); } return; }
+    if (!synced()) { toast('Primero únete a la tripulación online'); return; }
+    var w = sheet(head('🔐 Modo administrador') + '<label>PIN</label><input class="inp" id="apin" type="password" autocomplete="off" autocapitalize="characters"><button class="btn primary block" data-ok>Entrar</button>');
+    $('[data-ok]', w).onclick = function () {
+      var pin = $('#apin', w).value.trim().toUpperCase(); if (!pin) return;
+      var old = L.adminPin; L.adminPin = pin;
+      api('rpc/is_crew_admin', { method: 'POST', body: '{}' }).then(function (ok) {
+        if (ok === true) { L.isAdmin = 1; save(); w.close(); toast('🔐 Modo administrador activo'); }
+        else { L.adminPin = old; toast('PIN incorrecto'); }
+      }).catch(function () { L.adminPin = old; toast('No se pudo comprobar el PIN'); });
+    };
+  };
+  A.badgeImgs = function () {
+    if (!L.isAdmin) return;
+    var all = BADGES.concat(SHAME);
+    var w = sheet(head('🖼️ Imágenes de insignias') + '<p class="small muted" style="margin-top:0">Las ve todo el grupo. Solo se guardan en vuestra base de datos privada.</p><div class="card">' + all.map(function (b) {
+      var k = bkey(b), has = !!S.badge_images[(L.hash || 'local').slice(0, 10) + ':' + k];
+      return '<div class="line"><span class="badge-prev">' + (bimg(b) ? '<img class="badge-img" src="' + bimg(b) + '">' : b.i) + '</span><span class="grow"><b>' + esc(b.n) + '</b>' + (b.hidden ? ' <small class="tag">secreta</small>' : '') + '</span>' +
+        '<button class="chip" data-up="' + k + '">📷</button>' + (has ? '<button class="chip" data-rm="' + k + '">✕</button>' : '') + '</div>';
+    }).join('') + '</div><input type="file" accept="image/*" id="bif" class="vh">');
+    var target = '';
+    each(w, '[data-up]', function (b) { b.onclick = function () { target = b.getAttribute('data-up'); $('#bif', w).value = ''; $('#bif', w).click(); }; });
+    each(w, '[data-rm]', function (b) { b.onclick = function () { del('badge_images', (L.hash || 'local').slice(0, 10) + ':' + b.getAttribute('data-rm')); w.remove(); A.badgeImgs(); }; });
+    $('#bif', w).onchange = function () {
+      var f = this.files && this.files[0]; if (!f || !target) return;
+      shrink(f, function (url) {
+        if (!url) { toast('No se pudo abrir esa imagen'); return; }
+        put('badge_images', { id: (L.hash || 'local').slice(0, 10) + ':' + target, badge: target, image: url });
+        w.remove(); A.badgeImgs(); toast('🖼️ Imagen guardada');
+      });
+    };
+  };
   A.rkView = function (v) { L.rkView = v; save(); render(); };
   // ganador de un torneo: jugador del grupo o invitado, con su líder
   A.winner = function (evId) {
@@ -1073,7 +1112,7 @@
   A.playerSheet = function (id) {
     var p = S.players[id]; if (!p) return;
     var ms = list('matches').filter(function (m) { return m.player_id === id; }), r = record(ms);
-    var got = BADGES.filter(function (b) { return !b.hidden || b.t(ms, id); }).map(function (b) { return '<div class="badge' + (b.t(ms, id) ? ' on' : '') + (b.hidden ? ' secret' : '') + '"><span>' + b.i + '</span><b>' + b.n + '</b><small>' + b.d + '</small></div>'; }).join('');
+    var got = BADGES.filter(function (b) { return !b.hidden || b.t(ms, id); }).map(function (b) { return '<div class="badge' + (b.t(ms, id) ? ' on' : '') + (b.hidden ? ' secret' : '') + '"><span>' + badgeIcon(b) + '</span><b>' + b.n + '</b><small>' + b.d + '</small></div>'; }).join('');
     var mpts = list('misplays').filter(function (m) { return m.player_id === id; }).reduce(function (s, m) { return s + mingAvg(m.id).avg; }, 0);
     var w = sheet(head(esc(p.name)) +
       '<div class="card center">' + av(p, true) + '<div class="small">' + leaderLabel(p.leader_code, p.leader_name, p.leader_colors) + '</div>' + (p.deck ? '<div class="small muted">' + esc(p.deck) + '</div>' : '') +
