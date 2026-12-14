@@ -38,6 +38,8 @@
   function curEvent() { return S.events[L.ev] || events()[0] || null; }
   function me() { return S.players[L.me] || null; }
   function colorHex(id) { var c = COLORS.filter(function (x) { return x.id === id; })[0]; return c ? c.hex : '#999'; }
+  // nombre oficial del líder por su código (los apodos de broma se quedan solo en el perfil)
+  function realLeader(code, name) { var l = code && LEADERS.filter(function (x) { return x.code === code; })[0]; return l ? l.name : name; }
   function dots(cols) { return (cols || []).map(function (c) { return '<i class="dot" style="background:' + colorHex(c) + '"></i>'; }).join(''); }
   function berries(n) { return '฿ ' + n.toLocaleString('es-ES'); }
   function fmtDate(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d; } }
@@ -360,7 +362,7 @@
     if (pr.length) h += '<div class="sec"><h2>Rivalidades</h2></div><div class="card">' + pr.map(function (x) { var A = S.players[x.a], B = S.players[x.b]; return '<div class="line">' + av(A) + '<b>' + esc(A.name) + '</b><span class="grow center rec">' + x.wa + ' – ' + x.wb + '</span><b>' + esc(B.name) + '</b>' + av(B) + '</div>'; }).join('') + '</div>';
     // líderes jugados en el periodo
     var lead = {};
-    ms.forEach(function (m) { var key = m.my_leader_code || m.my_leader_name; if (!key) return; var x = lead[key] = lead[key] || { name: m.my_leader_name, cols: m.my_colors, ms: [], who: {} }; x.ms.push(m); var p = S.players[m.player_id]; if (p) x.who[p.name] = 1; });
+    ms.forEach(function (m) { var key = m.my_leader_code || m.my_leader_name; if (!key) return; var x = lead[key] = lead[key] || { name: realLeader(m.my_leader_code, m.my_leader_name), cols: m.my_colors, ms: [], who: {} }; x.ms.push(m); var p = S.players[m.player_id]; if (p) x.who[p.name] = 1; });
     var lr = Object.keys(lead).map(function (k) { return lead[k]; }).sort(function (a, b) { return b.ms.length - a.ms.length; });
     if (lr.length) h += '<div class="sec"><h2>Líderes jugados</h2></div><div class="card">' + lr.map(function (x) { var r = record(x.ms); return '<div class="line">' + dots(x.cols) + '<span class="grow"><b>' + esc(x.name) + '</b><br><small class="muted">' + esc(Object.keys(x.who).join(', ')) + '</small></span><span class="rec">' + recStr(r) + ' · ' + r.wr + '%</span></div>'; }).join('') + '</div>';
     h += '<details class="card"><summary><b>💰 Carteles de SE BUSCA</b></summary>' + bountyPage() + '</details>';
@@ -521,7 +523,7 @@
       return '<div class="colstat"><i class="dot lg" style="background:' + c.hex + '"></i><b>' + c.name + '</b><small>' + cm.length + ' rondas · ' + (cm.length ? cr.wr + '%' : '—') + '</small></div>';
     }).join('') + '</div>';
     var mine = {};
-    ms.forEach(function (m) { var k = m.my_leader_code || m.my_leader_name; if (!k) return; (mine[k] = mine[k] || { name: m.my_leader_name, cols: m.my_colors, ms: [] }).ms.push(m); });
+    ms.forEach(function (m) { var k = m.my_leader_code || m.my_leader_name; if (!k) return; (mine[k] = mine[k] || { name: realLeader(m.my_leader_code, m.my_leader_name), cols: m.my_colors, ms: [] }).ms.push(m); });
     var mrows = Object.keys(mine).map(function (k) { return mine[k]; }).sort(function (a, b) { return b.ms.length - a.ms.length; });
     if (mrows.length) h += '<div class="sec"><h2>Líderes de la tripulación</h2></div><div class="card">' + mrows.map(function (o) { var rr = record(o.ms); return '<div class="line">' + dots(o.cols) + '<span class="grow"><b>' + esc(o.name) + '</b></span><span class="rec">' + recStr(rr) + ' · ' + rr.wr + '%</span></div>'; }).join('') + '</div>';
     return h;
@@ -538,7 +540,7 @@
     var h = detailRef() + '<div class="sec"><h2>Vuestras rondas</h2>' + scopeSwitch() + '</div>';
     if (!ms.length) { var pm = me(); return h + '<p class="muted center">Aún no hay rondas registradas. Abajo tienes los cruces globales; los vuestros aparecerán al registrar rondas (con líder rival y turno).</p>' + globalRef(pm ? pm.leader_code : ''); }
     var mine = {};
-    ms.forEach(function (m) { var k = lkey(m.my_leader_code, m.my_leader_name); if (!mine[k]) mine[k] = { k: k, name: m.my_leader_name || 'Sin líder', code: m.my_leader_code, cols: m.my_colors, n: 0 }; mine[k].n++; });
+    ms.forEach(function (m) { var k = lkey(m.my_leader_code, m.my_leader_name); if (!mine[k]) mine[k] = { k: k, name: realLeader(m.my_leader_code, m.my_leader_name) || 'Sin líder', code: m.my_leader_code, cols: m.my_colors, n: 0 }; mine[k].n++; });
     var mlist = Object.keys(mine).map(function (k) { return mine[k]; }).sort(function (a, b) { return b.n - a.n; });
     if (!L.muLeader || (L.muLeader !== '*' && !mine[L.muLeader])) L.muLeader = '*';
     h += '<div class="mu-pick"><button class="pill' + (L.muLeader === '*' ? ' on' : '') + '" data-a="muLeader" data-v="*">Toda la tripulación</button>' +
@@ -1001,14 +1003,14 @@
   }
   // líder de un hito: el apuntado al poner el ganador o, si no, el que usó en sus partidas de ese torneo
   function awardLeader(a) {
-    if (a.leader_name) return { code: a.leader_code, name: a.leader_name, colors: a.leader_colors || [] };
+    if (a.leader_name) return { code: a.leader_code, name: realLeader(a.leader_code, a.leader_name), colors: a.leader_colors || [] };
     var m = list('matches').filter(function (x) { return x.player_id === a.player_id && x.event_id === a.event_id && x.my_leader_name; }).sort(byTime).pop();
-    return m ? { code: m.my_leader_code, name: m.my_leader_name, colors: m.my_colors || [] } : { name: '' };
+    return m ? { code: m.my_leader_code, name: realLeader(m.my_leader_code, m.my_leader_name), colors: m.my_colors || [] } : { name: '' };
   }
   // % de victorias con cada líder (y yendo 1.º / 2.º)
   function leaderStatsHtml(ms) {
     var o = {};
-    ms.forEach(function (m) { var k = m.my_leader_code || m.my_leader_name; if (!k) return; (o[k] = o[k] || { name: m.my_leader_name, code: m.my_leader_code, cols: m.my_colors, ms: [] }).ms.push(m); });
+    ms.forEach(function (m) { var k = m.my_leader_code || m.my_leader_name; if (!k) return; (o[k] = o[k] || { name: realLeader(m.my_leader_code, m.my_leader_name), code: m.my_leader_code, cols: m.my_colors, ms: [] }).ms.push(m); });
     var rows = Object.keys(o).map(function (k) { return o[k]; }).sort(function (a, b) { return b.ms.length - a.ms.length; });
     if (!rows.length) return '';
     var pc = function (r) { return r.n ? r.wr + '%' : '—'; };
