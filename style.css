@@ -262,3 +262,4 @@ table.rk .av { width: 28px; height: 28px; font-size: 15px; vertical-align: middl
 
 .aw-leader { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 13px; max-width: 45%; }
 .aw-leader small { font-size: 10px; color: var(--ink2); }
+.pill.bye { border-style: dashed; }

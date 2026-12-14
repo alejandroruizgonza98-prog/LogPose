@@ -188,7 +188,10 @@
   function mdate(m) { var e = S.events[m.event_id]; return e ? e.date : (m.created_at || '').slice(0, 10); }
   // nombre normalizado: sin tildes, sin mayúsculas y sin espacios de más ("Jóse  " = "jose")
   function norm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  // bye: victoria sin rival (no cuenta para rivales, cruces ni meta)
+  function isBye(m) { return !m.opp_player_id && norm(m.opp_name) === 'bye'; }
   function okey(m) {
+    if (isBye(m)) return '';
     if (m.opp_player_id) return m.opp_player_id;
     var n = norm(m.opp_name); if (!n) return '';
     // si el nombre escrito coincide con un jugador registrado, cuenta como él
@@ -417,8 +420,8 @@
   function matchLine(m) {
     var p = S.players[m.player_id];
     var res = { W: ['V', 'win'], L: ['D', 'loss'], D: ['E', 'draw'] }[m.result];
-    return '<button class="line" data-a="logRound" data-v="' + m.id + '">' + av(p) + '<span class="grow"><b>' + esc(p ? p.name : '?') + '</b> <small class="muted">' + (m.stage ? esc(m.stage) : 'R' + m.round) + (m.went_first === true ? ' · 1.º' : m.went_first === false ? ' · 2.º' : '') + '</small><br><small>vs ' +
-      (m.opp_leader_name ? dots(m.opp_colors) + ' ' + esc(m.opp_leader_name) : '?') + (m.opp_name ? ' <span class="muted">(' + esc(m.opp_name) + ')</span>' : '') + '</small></span><span class="res ' + res[1] + '">' + res[0] + '</span></button>';
+    return '<button class="line" data-a="logRound" data-v="' + m.id + '">' + av(p) + '<span class="grow"><b>' + esc(p ? p.name : '?') + '</b> <small class="muted">' + (m.stage ? esc(m.stage) : 'R' + m.round) + (m.went_first === true ? ' · 1.º' : m.went_first === false ? ' · 2.º' : '') + '</small><br><small>vs ' + (isBye(m) ? '🎟️ Bye' :
+      (m.opp_leader_name ? dots(m.opp_colors) + ' ' + esc(m.opp_leader_name) : '?') +  (m.opp_name ? ' <span class="muted">(' + esc(m.opp_name) + ')</span>' : '')) + '</small></span><span class="res ' + res[1] + '">' + res[0] + '</span></button>';
   }
   function rounds() {
     var ms = scopeMatches().sort(function (a, b) { return byTime(b, a); });
@@ -493,7 +496,7 @@
     }).join('');
   }
   function meta() {
-    var ms = scopeMatches();
+    var ms = scopeMatches().filter(function (m) { return !isBye(m); });
     var h = '<div class="sec"><h2>Meta</h2>' + scopeSwitch() + '</div>';
     if (!ms.length) return h + '<p class="muted center">Registra rondas para ver el meta.</p>';
     var r = record(ms);
@@ -525,7 +528,7 @@
   }
   function lkey(code, name) { return code || name || '?'; }
   function matchups() {
-    var ms = scopeMatches();
+    var ms = scopeMatches().filter(function (m) { return !isBye(m); });
     var h = detailRef() + '<div class="sec"><h2>Vuestras rondas</h2>' + scopeSwitch() + '</div>';
     if (!ms.length) { var pm = me(); return h + '<p class="muted center">Aún no hay rondas registradas. Abajo tienes los cruces globales; los vuestros aparecerán al registrar rondas (con líder rival y turno).</p>' + globalRef(pm ? pm.leader_code : ''); }
     var mine = {};
@@ -850,7 +853,7 @@
       if (last) return { code: last.my_leader_code, name: last.my_leader_name, colors: (last.my_colors || []).slice() };
       p = S.players[p]; return { code: p.leader_code, name: p.leader_name, colors: (p.leader_colors || []).slice() };
     }
-    var st = { pid: pid, res: m ? m.result : '', first: m ? m.went_first : null, opp: m ? (m.opp_player_id || '') : '' };
+    var st = { pid: pid, res: m ? m.result : '', first: m ? m.went_first : null, opp: m ? (m.opp_player_id || '') : '', bye: !!(m && isBye(m)) };
     var my = m ? { code: m.my_leader_code, name: m.my_leader_name, colors: (m.my_colors || []).slice() } : fromPlayer(pid);
     var opp = { code: m ? m.opp_leader_code : '', name: m ? m.opp_leader_name : '', colors: ((m && m.opp_colors) || []).slice() };
     var w = sheet(head(m ? 'Editar ronda' : 'Registrar ronda') +
@@ -858,7 +861,7 @@
       '<div class="row2"><div><label>Ronda</label><input class="inp" type="number" min="0" max="20" id="rr" value="' + (m ? m.round : nextRound(pid)) + '"></div><div><label>Fase</label><select class="inp" id="rs"><option value="">Suizo</option>' + STAGES.map(function (s) { return '<option' + (m && s === m.stage ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div></div>' +
       '<label>Resultado</label><div class="seg big" id="rres"><button type="button" data-v="W" class="win">Victoria</button><button type="button" data-v="L" class="loss">Derrota</button><button type="button" data-v="D" class="draw">Empate</button></div>' +
       '<label>Turno</label><div class="seg" id="rf"><button type="button" data-v="1">Fui 1.º</button><button type="button" data-v="0">Fui 2.º</button><button type="button" data-v="">No sé</button></div>' +
-      '<label>Rival</label><div class="who" id="rop">' + players().map(function (p) { return '<button type="button" class="pill' + (p.id === st.opp ? ' on' : '') + '" data-v="' + p.id + '">' + av(p) + esc(p.name) + '</button>'; }).join('') + '<button type="button" class="pill' + (!st.opp ? ' on' : '') + '" data-v="">Otro</button></div>' +
+      '<label>Rival</label><div class="who" id="rop">' + players().map(function (p) { return '<button type="button" class="pill' + (p.id === st.opp ? ' on' : '') + '" data-v="' + p.id + '">' + av(p) + esc(p.name) + '</button>'; }).join('') + '<button type="button" class="pill' + (!st.opp && !st.bye ? ' on' : '') + '" data-v="">Otro</button><button type="button" class="pill bye' + (st.bye ? ' on' : '') + '" data-v="__bye">🎟️ Bye</button></div>' +
       '<input class="inp" id="rn" maxlength="30" value="' + esc(m && !m.opp_player_id ? m.opp_name : '') + '" placeholder="Nombre del rival (si no es de la lista)" list="opp-names" autocomplete="off"' + (st.opp ? ' style="display:none"' : '') + '><datalist id="opp-names">' + knownOpps().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
       '<label>Líder rival</label>' + leaderField('ro') +
       '<label>Mi líder</label>' + leaderField('rm') +
@@ -874,8 +877,10 @@
       b.onclick = function () {
         var v = b.getAttribute('data-v');
         if (v && v === st.pid) { toast('No puedes jugar contra ti mismo 😅'); return; }
+        st.bye = v === '__bye'; if (st.bye) v = '';
         st.opp = v; each(w, '#rop .pill', function (x) { x.classList.toggle('on', x === b); });
-        $('#rn', w).style.display = v ? 'none' : '';
+        $('#rn', w).style.display = v || st.bye ? 'none' : '';
+        if (st.bye) { st.res = 'W'; paintSeg('#rres', 'W'); opp.code = ''; opp.name = ''; opp.colors.length = 0; paintOpp(); }
         if (v) { var f = fromPlayer(v); opp.code = f.code; opp.name = f.name; opp.colors.length = 0; Array.prototype.push.apply(opp.colors, f.colors); paintOpp(); }
       };
     });
@@ -884,6 +889,7 @@
       if (!m) { var f = fromPlayer(v); my.code = f.code; my.name = f.name; my.colors.length = 0; Array.prototype.push.apply(my.colors, f.colors); paintMy(); $('#rr', w).value = nextRound(v); }
     });
     $('[data-ok]', w).onclick = function () {
+      if (st.bye) st.res = 'W';
       if (!st.res) { toast('Elige el resultado'); return; }
       if (st.opp === st.pid) { toast('El rival no puede ser el mismo jugador'); return; }
       var evId = m ? m.event_id : ev.id, rnd = Math.max(0, Math.min(20, +$('#rr', w).value || 0)), stage = $('#rs', w).value;
@@ -895,8 +901,8 @@
       var row = {
         id: base ? base.id : uid('m'), event_id: evId, player_id: st.pid, round: rnd, stage: stage,
         result: st.res, went_first: st.first, my_leader_code: my.code, my_leader_name: my.name, my_colors: my.colors.slice(),
-        opp_leader_code: opp.code, opp_leader_name: opp.name, opp_colors: opp.colors.slice(),
-        opp_name: oppP ? oppP.name : $('#rn', w).value.trim().slice(0, 30), opp_player_id: oppP ? oppP.id : null, pair_id: oppP ? pair : '',
+        opp_leader_code: st.bye ? '' : opp.code, opp_leader_name: st.bye ? '' : opp.name, opp_colors: st.bye ? [] : opp.colors.slice(),
+        opp_name: st.bye ? 'BYE' : oppP ? oppP.name : $('#rn', w).value.trim().slice(0, 30), opp_player_id: oppP ? oppP.id : null, pair_id: oppP ? pair : '',
         notes: $('#rt', w).value.trim().slice(0, 400), created_at: base ? base.created_at : new Date().toISOString(),
       };
       // si antes era contra otro jugador de la tienda, su copia ya no vale
