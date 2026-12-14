@@ -406,7 +406,13 @@
       h += '<div class="card hero">' + av(m, true) + '<div class="grow"><div class="muted small">' + esc(m.name) + ' · ' + (L.scope === 'all' ? 'historial' : 'este evento') + '</div><div class="score">' + recStr(r) + '</div>' +
         '<div class="small">' + leaderLabel(m.leader_code, m.leader_name, m.leader_colors) + '</div></div></div>';
     }
-    h += '<button class="btn block sunday" data-a="newSunday">🏯 Torneo del domingo</button>';
+    // torneos de esta semana (de ayer a dentro de 6 días): si hay más de uno, se eligen aquí
+    var wk = weekEvents(), cur = curEvent();
+    if (wk.length > 1) h += '<div class="sec"><h2>🗓️ Torneos de esta semana</h2></div><div class="week">' + wk.map(function (e) {
+      var d = new Date(e.date + 'T12:00:00'), on = cur && cur.id === e.id;
+      return '<button class="wk' + (on ? ' on' : '') + '" data-a="setEv" data-v="' + e.id + '"><small>' + ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate() + '</small><b>' + esc(e.name) + '</b>' + (on ? '<span>✔ apuntando aquí</span>' : '<span>tocar para elegir</span>') + '</button>';
+    }).join('') + '</div>';
+    else h += '<button class="btn block sunday" data-a="newSunday">🏯 Torneo del domingo</button>';
     h += '<div class="row2"><button class="btn primary block" data-a="logRound">📜 Registrar partida</button><button class="btn block ming" data-a="logMisplay">🤡 Apuntar minguito</button></div>';
     var crew = players().map(function (p) {
       var r = record(ms.filter(function (x) { return x.player_id === p.id; }));
@@ -703,6 +709,15 @@
   var A = {};
   A.muLeader = function (v) { L.muLeader = v; save(); render(); };
   A.refLeader = function (v) { L.refLeader = v; save(); render(); };
+  function weekEvents() {
+    var a = new Date(); a.setDate(a.getDate() - 1); var b = new Date(); b.setDate(b.getDate() + 6);
+    var iso = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+    var from = iso(a), to = iso(b);
+    // en un mismo día, el semanal («Torneo Lotus…», 17:00) va después de los de la mañana
+    return events().filter(function (e) { return e.date >= from && e.date <= to; })
+      .sort(function (x, y) { return x.date.localeCompare(y.date) || (/^Torneo Lotus/.test(x.name) - /^Torneo Lotus/.test(y.name)); });
+  }
+  A.setEv = function (v) { L.ev = v; L.scope = 'event'; save(); render(); var e = S.events[v]; if (e) toast('Apuntando en ' + e.name); };
   A.rkView = function (v) { L.rkView = v; save(); render(); };
   // ganador de un torneo: jugador del grupo o invitado, con su líder
   A.winner = function (evId) {
