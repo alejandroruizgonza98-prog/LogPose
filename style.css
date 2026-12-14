@@ -271,3 +271,5 @@ table.rk .av { width: 28px; height: 28px; font-size: 15px; vertical-align: middl
 .wk span { font-size: 12px; color: var(--ink2); }
 .wk.on { background: var(--sea); color: #fff7e6; }
 .wk.on small, .wk.on span { color: #ffe9b8; }
+.badge.secret.on { background: linear-gradient(135deg, #fff4cf, #f3d6ff); }
+.badge.secret.on::after { content: 'secreta'; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: #7b3fa6; }

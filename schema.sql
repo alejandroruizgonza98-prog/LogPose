@@ -123,3 +123,6 @@ create table if not exists public.note_votes (
 alter table public.note_votes enable row level security;
 drop policy if exists crew_rw on public.note_votes;
 create policy crew_rw on public.note_votes for all to anon, authenticated using (crew = (select public.crew_hash())) with check (crew = (select public.crew_hash()));
+
+-- v5: dado ganado/perdido en cada ronda
+alter table public.matches add column if not exists won_die boolean;
